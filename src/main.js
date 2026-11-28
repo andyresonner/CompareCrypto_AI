@@ -13,6 +13,9 @@
 
 import "./styles.css"; // ✅ IMPORTANT: without this, Vite will render unstyled HTML
 
+import { inject } from "@vercel/analytics";
+inject();
+
 import { App } from "./app.js";
 import { supabase } from "./supabase.js";
 
