@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Call Recorder</title>
+<script src="/voicerecorder/lame.min.js"></script>
+<style>
+  :root { --bg:#111418; --card:#1a1f26; --line:#2a313b; --text:#e8ecf1; --mute:#8b96a5; --accent:#ff4d4d; --ok:#3ecf8e; --blue:#4da3ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:var(--bg); color:var(--text); }
+  main { max-width:720px; margin:0 auto; padding:28px 18px 60px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--mute); margin:0 0 22px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:14px; }
+  .card h2 { font-size:14px; text-transform:uppercase; letter-spacing:.06em; color:var(--mute); margin:0 0 12px; }
+  .row { display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .src { padding:10px 0; border-top:1px solid var(--line); }
+  .src:first-of-type { border-top:0; }
+  .src .name { font-weight:600; min-width:120px; }
+  select { background:#0d1015; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:7px 8px; max-width:100%; flex:1; min-width:180px; }
+  button { background:#2a313b; color:var(--text); border:0; border-radius:8px; padding:9px 14px; font:inherit; font-weight:600; cursor:pointer; }
+  button:hover:not(:disabled) { filter:brightness(1.2); }
+  button:disabled { opacity:.4; cursor:default; }
+  button.primary { background:var(--blue); color:#06121f; }
+  button.rec { background:var(--accent); color:#fff; font-size:17px; padding:14px 26px; border-radius:40px; }
+  button.ok { background:var(--ok); color:#04150d; }
+  .meter { height:8px; background:#0d1015; border-radius:4px; overflow:hidden; flex:1; min-width:120px; }
+  .meter > i { display:block; height:100%; width:0; background:linear-gradient(90deg,var(--ok),#e5d14b 75%,var(--accent)); transition:width .06s linear; }
+  input[type=range] { width:110px; }
+  .small { font-size:13px; color:var(--mute); }
+  .timer { font:600 34px/1 ui-monospace, Menlo, monospace; letter-spacing:.03em; }
+  .dot { width:12px; height:12px; border-radius:50%; background:#444; display:inline-block; }
+  .dot.live { background:var(--accent); animation:blink 1s infinite; }
+  @keyframes blink { 50% { opacity:.25; } }
+  audio { width:100%; margin:10px 0; }
+  .hidden { display:none !important; }
+  .warn { color:#ffcf66; }
+  details { color:var(--mute); }
+  details summary { cursor:pointer; color:var(--text); font-weight:600; margin:6px 0; }
+  details ol { padding-left:20px; }
+  label.chk { display:flex; gap:6px; align-items:center; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Call Recorder</h1>
+  <p class="sub">Records your mic plus the call audio, mixes them, and gives you an MP3. Everything stays in your browser.</p>
+
+  <div class="card" id="setupCard">
+    <h2>1 · Audio sources</h2>
+    <div id="needPerm" class="row">
+      <button class="primary" id="btnPerm">Allow microphone</button>
+      <span class="small">Needed so the page can list your audio devices.</span>
+    </div>
+
+    <div id="sources" class="hidden">
+      <div class="src">
+        <div class="row">
+          <span class="name">🎙 Your mic</span>
+          <select id="selMic"></select>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <div class="meter"><i id="mMic"></i></div>
+          <span class="small">boost</span><input type="range" id="gMic" min="0" max="4" step="0.05" value="1">
+        </div>
+        <label class="chk small" style="margin-top:6px"><input type="checkbox" id="rawMic" checked> Raw mode (echo cancellation &amp; noise filtering OFF, so the other person's voice leaking into the mic is kept). Leave this on.</label>
+      </div>
+
+      <details style="margin-top:8px">
+      <summary>Optional extra sources (not needed)</summary>
+      <div class="src">
+        <div class="row">
+          <span class="name">🔊 Call audio device</span>
+          <select id="selCall"><option value="">— none —</option></select>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <div class="meter"><i id="mCall"></i></div>
+          <span class="small">vol</span><input type="range" id="gCall" min="0" max="2" step="0.05" value="1">
+        </div>
+        <div class="small">For the Zoom desktop app: pick <b>BlackHole 2ch</b> here (see setup guide below).</div>
+      </div>
+
+      <div class="src">
+        <div class="row">
+          <span class="name">🗂 Browser tab / screen</span>
+          <button id="btnTab">Share tab audio…</button>
+          <button id="btnTabStop" class="hidden">Stop sharing</button>
+        </div>
+        <div class="row" style="margin-top:8px">
+          <div class="meter"><i id="mTab"></i></div>
+          <span class="small">vol</span><input type="range" id="gTab" min="0" max="2" step="0.05" value="1">
+        </div>
+        <div class="small">For Zoom in a browser tab: pick the Zoom tab and tick <b>“Share tab audio”</b>.</div>
+      </div>
+      </details>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2 · Record</h2>
+    <div class="row" style="gap:16px">
+      <span class="dot" id="dot"></span>
+      <span class="timer" id="timer">00:00:00</span>
+      <div class="meter" style="max-width:220px"><i id="mMix"></i></div>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <button class="rec" id="btnRec" disabled>● Record</button>
+      <button id="btnPause" disabled>Pause</button>
+      <button id="btnStop" disabled>■ Stop</button>
+    </div>
+    <p class="small" id="status" style="margin-bottom:0">Allow the microphone to get started.</p>
+  </div>
+
+  <div class="card hidden" id="resultCard">
+    <h2>3 · Your recording</h2>
+    <audio id="player" controls></audio>
+    <div class="row">
+      <button class="ok" id="btnDl">⬇ Download MP3</button>
+      <span class="small" id="fileInfo"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>How to use (Zoom app + wired headphones)</h2>
+    <ol class="small" style="padding-left:20px;margin:0">
+      <li>Open this page, click <b>Allow microphone</b>, keep <b>Raw mode</b> ticked.</li>
+      <li>Plug in your headphones and join the Zoom call as usual.</li>
+      <li>Hit <b>Record</b>. When the other person talks, the 🎙 meter should move. If it barely moves, turn your headphone volume up a little, or drag <b>boost</b> right.</li>
+      <li>Hit <b>Stop</b>, then <b>Download MP3</b>.</li>
+    </ol>
+    <p class="small" style="margin-bottom:0">Tip: do a 20-second test call first and play it back before a call that matters.</p>
+  </div>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const KBPS = 128;
+
+  let ctx, mixBus, tapNode, mixAnalyser;
+  const src = {
+    mic:  { stream:null, node:null, gain:null, an:null, meter:'mMic',  slider:'gMic'  },
+    call: { stream:null, node:null, gain:null, an:null, meter:'mCall', slider:'gCall' },
+    tab:  { stream:null, node:null, gain:null, an:null, meter:'mTab',  slider:'gTab'  },
+  };
+
+  let state = 'idle'; // idle | rec | paused
+  let encoder = null, mp3Chunks = [], mp3Blob = null, mp3Url = null;
+  let elapsedMs = 0, segStart = 0, timerId = null;
+
+  const setStatus = (t, cls='') => { const s = $('status'); s.textContent = t; s.className = 'small ' + cls; };
+
+  // ---------- Audio graph ----------
+  async function ensureCtx() {
+    if (ctx) { if (ctx.state === 'suspended') await ctx.resume(); return; }
+    ctx = new AudioContext();
+    mixBus = ctx.createGain();
+    mixAnalyser = ctx.createAnalyser(); mixAnalyser.fftSize = 1024;
+    mixBus.connect(mixAnalyser);
+
+    const code = `
+      class Tap extends AudioWorkletProcessor {
+        constructor(){ super(); this.buf = new Float32Array(4096); this.n = 0; }
+        process(inputs){
+          const ch = inputs[0] && inputs[0][0];
+          if (ch) {
+            for (let i=0;i<ch.length;i++){ this.buf[this.n++] = ch[i];
+              if (this.n === this.buf.length){ this.port.postMessage(this.buf); this.buf = new Float32Array(4096); this.n = 0; } }
+          }
+          return true;
+        }
+      }
+      registerProcessor('tap', Tap);`;
+    const url = URL.createObjectURL(new Blob([code], {type:'application/javascript'}));
+    await ctx.audioWorklet.addModule(url);
+    tapNode = new AudioWorkletNode(ctx, 'tap', { channelCount:1, channelCountMode:'explicit', channelInterpretation:'speakers' });
+    tapNode.port.onmessage = e => { if (state === 'rec') encodeChunk(e.data); };
+    mixBus.connect(tapNode);
+    const silent = ctx.createGain(); silent.gain.value = 0;
+    tapNode.connect(silent).connect(ctx.destination); // keeps the worklet pulled
+    requestAnimationFrame(drawMeters);
+  }
+
+  function attach(key, stream) {
+    detach(key);
+    const s = src[key];
+    s.stream = stream;
+    s.node = ctx.createMediaStreamSource(stream);
+    s.gain = ctx.createGain(); s.gain.gain.value = +$(s.slider).value;
+    s.an = ctx.createAnalyser(); s.an.fftSize = 1024;
+    s.node.connect(s.gain); s.gain.connect(s.an); s.gain.connect(mixBus);
+  }
+  function detach(key) {
+    const s = src[key];
+    if (s.node) { try { s.node.disconnect(); s.gain.disconnect(); } catch {} }
+    if (s.stream) s.stream.getTracks().forEach(t => t.stop());
+    s.stream = s.node = s.gain = s.an = null;
+    $(s.meter).style.width = '0';
+  }
+  for (const k in src) $(src[k].slider).addEventListener('input', e => { if (src[k].gain) src[k].gain.gain.value = +e.target.value; });
+
+  const buf = new Float32Array(1024);
+  function level(an) {
+    an.getFloatTimeDomainData(buf);
+    let peak = 0; for (let i=0;i<buf.length;i++) { const v = Math.abs(buf[i]); if (v > peak) peak = v; }
+    return Math.min(100, Math.sqrt(peak) * 100);
+  }
+  function drawMeters() {
+    for (const k in src) if (src[k].an) $(src[k].meter).style.width = level(src[k].an) + '%';
+    if (mixAnalyser) $('mMix').style.width = level(mixAnalyser) + '%';
+    requestAnimationFrame(drawMeters);
+  }
+
+  // ---------- Devices ----------
+  const rawConstraints = raw => raw
+    ? { echoCancellation:false, noiseSuppression:false, autoGainControl:false }
+    : { echoCancellation:true,  noiseSuppression:true,  autoGainControl:true  };
+
+  async function openInput(deviceId, raw) {
+    return navigator.mediaDevices.getUserMedia({ audio: { deviceId: deviceId ? { exact: deviceId } : undefined, channelCount: 2, ...rawConstraints(raw) } });
+  }
+
+  async function listDevices() {
+    const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
+    const micSel = $('selMic'), callSel = $('selCall');
+    const keepMic = micSel.value, keepCall = callSel.value;
+    micSel.innerHTML = ''; callSel.innerHTML = '<option value="">— none —</option>';
+    devs.forEach(d => {
+      const label = d.label || 'Input ' + d.deviceId.slice(0,6);
+      micSel.add(new Option(label, d.deviceId));
+      callSel.add(new Option(label, d.deviceId));
+    });
+    if (keepMic) micSel.value = keepMic;
+    if (keepCall) callSel.value = keepCall;
+    else { const bh = devs.find(d => /blackhole|loopback|soundflower/i.test(d.label)); if (bh) { callSel.value = bh.deviceId; await setCall(); } }
+  }
+
+  async function setMic() {
+    try { attach('mic', await openInput($('selMic').value, $('rawMic').checked)); }
+    catch (e) { setStatus('Could not open mic: ' + e.message, 'warn'); }
+  }
+  async function setCall() {
+    const id = $('selCall').value;
+    if (!id) return detach('call');
+    try { attach('call', await openInput(id, true)); }
+    catch (e) { setStatus('Could not open call device: ' + e.message, 'warn'); }
+  }
+
+  $('btnPerm').onclick = async () => {
+    try {
+      await ensureCtx();
+      const s = await openInput('', $('rawMic').checked);
+      attach('mic', s);
+      await listDevices();
+      const cur = s.getAudioTracks()[0].getSettings().deviceId;
+      if (cur) $('selMic').value = cur;
+      $('needPerm').classList.add('hidden'); $('sources').classList.remove('hidden');
+      $('btnRec').disabled = false;
+      setStatus('Ready. Talk and watch the meters, then hit Record.');
+    } catch (e) { setStatus('Microphone blocked: ' + e.message + ' — allow it in the address bar and retry.', 'warn'); }
+  };
+  $('selMic').onchange = setMic;
+  $('rawMic').onchange = setMic;
+  $('selCall').onchange = setCall;
+  navigator.mediaDevices.addEventListener?.('devicechange', () => { if (!$('sources').classList.contains('hidden')) listDevices(); });
+
+  $('btnTab').onclick = async () => {
+    try {
+      await ensureCtx();
+      const s = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: { echoCancellation:false, noiseSuppression:false, autoGainControl:false },
+        systemAudio: 'include', preferCurrentTab: false, selfBrowserSurface: 'exclude',
+      });
+      if (!s.getAudioTracks().length) {
+        s.getTracks().forEach(t => t.stop());
+        setStatus('No audio came through — share a browser TAB and tick “Share tab audio”.', 'warn');
+        return;
+      }
+      s.getVideoTracks().forEach(t => t.stop()); // we only need the audio
+      attach('tab', new MediaStream(s.getAudioTracks()));
+      s.getAudioTracks()[0].onended = () => { detach('tab'); toggleTabBtns(false); };
+      toggleTabBtns(true);
+      setStatus('Tab audio connected.');
+    } catch (e) { if (e.name !== 'NotAllowedError') setStatus('Tab share failed: ' + e.message, 'warn'); }
+  };
+  $('btnTabStop').onclick = () => { detach('tab'); toggleTabBtns(false); };
+  function toggleTabBtns(on) { $('btnTab').classList.toggle('hidden', on); $('btnTabStop').classList.toggle('hidden', !on); }
+
+  // ---------- Encoding ----------
+  function encodeChunk(f32) {
+    const i16 = new Int16Array(f32.length);
+    for (let i=0;i<f32.length;i++) { const v = Math.max(-1, Math.min(1, f32[i])); i16[i] = v < 0 ? v * 0x8000 : v * 0x7fff; }
+    const out = encoder.encodeBuffer(i16);
+    if (out.length) mp3Chunks.push(new Uint8Array(out));
+  }
+
+  // ---------- Transport ----------
+  function fmt(ms) { const s = Math.floor(ms/1000); return [s/3600|0, (s/60|0)%60, s%60].map(n => String(n).padStart(2,'0')).join(':'); }
+  function tick() { $('timer').textContent = fmt(elapsedMs + (state === 'rec' ? performance.now() - segStart : 0)); }
+
+  $('btnRec').onclick = async () => {
+    if (typeof lamejs === 'undefined') { setStatus('MP3 encoder failed to load — check your internet and reload.', 'warn'); return; }
+    await ensureCtx();
+    encoder = new lamejs.Mp3Encoder(1, ctx.sampleRate, KBPS);
+    mp3Chunks = []; elapsedMs = 0; segStart = performance.now();
+    state = 'rec';
+    timerId = setInterval(tick, 250);
+    $('dot').classList.add('live');
+    $('btnRec').disabled = true; $('btnPause').disabled = false; $('btnStop').disabled = false;
+    $('btnPause').textContent = 'Pause';
+    $('resultCard').classList.add('hidden');
+    setStatus('Recording… keep this tab open (it can be in the background).');
+  };
+
+  $('btnPause').onclick = () => {
+    if (state === 'rec') {
+      elapsedMs += performance.now() - segStart; state = 'paused';
+      $('dot').classList.remove('live'); $('btnPause').textContent = 'Resume'; setStatus('Paused.');
+    } else if (state === 'paused') {
+      segStart = performance.now(); state = 'rec';
+      $('dot').classList.add('live'); $('btnPause').textContent = 'Pause'; setStatus('Recording…');
+    }
+  };
+
+  $('btnStop').onclick = () => {
+    if (state === 'rec') elapsedMs += performance.now() - segStart;
+    state = 'idle'; clearInterval(timerId); tick();
+    const tail = encoder.flush(); if (tail.length) mp3Chunks.push(new Uint8Array(tail));
+    if (mp3Url) URL.revokeObjectURL(mp3Url);
+    mp3Blob = new Blob(mp3Chunks, { type:'audio/mpeg' });
+    mp3Url = URL.createObjectURL(mp3Blob);
+    $('player').src = mp3Url;
+    $('fileInfo').textContent = fmt(elapsedMs) + ' · ' + (mp3Blob.size/1048576).toFixed(1) + ' MB';
+    $('resultCard').classList.remove('hidden');
+    $('dot').classList.remove('live');
+    $('btnRec').disabled = false; $('btnPause').disabled = true; $('btnStop').disabled = true;
+    $('btnRec').textContent = '● New recording';
+    setStatus('Done. Download your MP3 below — starting a new recording replaces it.');
+  };
+
+  $('btnDl').onclick = () => {
+    const d = new Date(), p = n => String(n).padStart(2,'0');
+    const a = document.createElement('a');
+    a.href = mp3Url;
+    a.download = `call-${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}.mp3`;
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+
+  window.addEventListener('beforeunload', e => { if (state !== 'idle' || (mp3Blob && !$('resultCard').classList.contains('hidden'))) { e.preventDefault(); e.returnValue = ''; } });
+})();
+</script>
+</body>
+</html>
