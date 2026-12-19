@@ -42,6 +42,16 @@ export function App(state) {
 
 /* ---------- Top Nav ---------- */
 
+// Section images: skip missing ones and the old placeholder .svg files
+function hasRealImg(s) {
+  return !!(s && s.img && !/\.svg(\?|$)/i.test(s.img));
+}
+function sectionMedia(s) {
+  return hasRealImg(s)
+    ? `<div class="intelMediaWrap"><img class="intelSectionImage" src="${escapeHtml(s.img)}" alt="${escapeHtml(s.h)} visual" loading="lazy" /></div>`
+    : "";
+}
+
 function TopNav(state) {
   const is = (r) => (state.route === r ? "active" : "");
 
@@ -1299,7 +1309,7 @@ function IntelArticlePage(state) {
             ${a.sections
               .map(
                 (s, i) => `
-              <section class="intelSection parallaxStep ${i % 2 ? "rev" : ""}" style="animation-delay:${i * 140}ms;">
+              <section class="intelSection parallaxStep ${i % 2 ? "rev" : ""} ${hasRealImg(s) ? "" : "noMedia"}" style="animation-delay:${i * 140}ms;">
                 <div class="intelSectionCopy">
                   <h2>${escapeHtml(s.h)}</h2>
                   <p class="intelSectionLead">${escapeHtml(s.p)}</p>
@@ -1308,9 +1318,7 @@ function IntelArticlePage(state) {
                   </ul>
                   <div class="intelTakeaway">${escapeHtml(s.takeaway || "")}</div>
                 </div>
-                <div class="intelMediaWrap">
-                  <img class="intelSectionImage" src="${escapeHtml(s.img)}" alt="${escapeHtml(s.h)} visual" />
-                </div>
+                ${sectionMedia(s)}
               </section>
             `
               )
@@ -1397,16 +1405,14 @@ function MarketsArticlePage(state) {
             ${a.sections
               .map(
                 (s, i) => `
-              <section class="intelSection parallaxStep ${i % 2 ? "rev" : ""}" style="animation-delay:${i * 140}ms;">
+              <section class="intelSection parallaxStep ${i % 2 ? "rev" : ""} ${hasRealImg(s) ? "" : "noMedia"}" style="animation-delay:${i * 140}ms;">
                 <div class="intelSectionCopy">
                   <h2>${escapeHtml(s.h)}</h2>
                   <p class="intelSectionLead">${escapeHtml(s.p)}</p>
                   <ul class="intelChecklist">${(s.bullets || []).map((b) => `<li>${escapeHtml(b)}</li>`).join("")}</ul>
                   <div class="intelTakeaway">${escapeHtml(s.takeaway || "")}</div>
                 </div>
-                <div class="intelMediaWrap">
-                  <img class="intelSectionImage" src="${escapeHtml(s.img)}" alt="${escapeHtml(s.h)} visual" />
-                </div>
+                ${sectionMedia(s)}
               </section>
             `
               )

@@ -4435,3 +4435,28 @@ table.adminTable {
 .infoPage ul { padding-left: 20px; }
 .infoPage li { margin-bottom: 6px; }
 .infoPage a { color: #6c8ff5; }
+
+
+/* Article sections without a real image: single column */
+.intelSection.noMedia {
+  grid-template-columns: 1fr;
+}
+
+/* ---- Mobile polish ---- */
+@media (max-width: 640px) {
+  .navWrap { width: calc(100% - 24px); margin-bottom: 16px; }
+  .nav { padding: 10px 12px; gap: 8px; }
+  .navRight { gap: 6px; }
+  .brandText { font-size: 14px; }
+  .brand, .brandLink { gap: 8px; }
+  .langToggleBtn { white-space: nowrap; font-size: 12px; padding: 6px 8px; }
+  .navRight .ghost, .navRight .cta { padding: 9px 12px; font-size: 13px; white-space: nowrap; }
+  #getStartedBtn { display: none; }
+  .resultTop { flex-wrap: wrap; gap: 8px; }
+  .sponsorPill { max-width: 100%; flex-wrap: wrap; white-space: normal; }
+  .wrap { width: calc(100% - 24px); }
+  .resultTitle { flex: 1 1 100%; }
+}
+@media (max-width: 380px) {
+  .brandText { display: none; }
+}
