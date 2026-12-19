@@ -101,6 +101,7 @@ function TopNav(state) {
             <a class="${is("compare")}" href="/compare">Compare</a>
             <a class="${is("dashboard")}" href="/dashboard">Dashboard</a>
             <a class="${is("pricing")}" href="/pricing">Pricing</a>
+            <a class="${/^(intel|markets)/.test(state.route || "") ? "active" : ""}" href="/intel">Intel</a>
           </div>
 
           <div class="navRight">
@@ -161,6 +162,7 @@ function TopNav(state) {
           <a class="${is("compare")}" href="/compare">Compare</a>
           <a class="${is("dashboard")}" href="/dashboard">Dashboard</a>
           <a class="${is("pricing")}" href="/pricing">Pricing</a>
+            <a class="${/^(intel|markets)/.test(state.route || "") ? "active" : ""}" href="/intel">Intel</a>
         </div>
       </div>
     `;
