@@ -870,7 +870,7 @@ function renderEditorialStrip() {
     </div>
   `;
 
-  on("#openIntelModal", "click", () => openModal("#intelModal"));
+  on("#openIntelModal", "click", () => go("intel"));
 }
 
 /* -------------------- Top Nav -------------------- */
@@ -1697,7 +1697,7 @@ function wireDashboardPage() {
     const input = qs("#weeklyEmailInput");
     if (input && state.user?.email) input.value = state.user.email;
   });
-  on("#dashIntelBtn", "click", () => openModal("#intelModal"));
+  on("#dashIntelBtn", "click", () => go("intel"));
   on("#pulseMarketBtn", "click", () => {
     state.pulseMode = "market";
     renderMarketPulse();
@@ -2304,7 +2304,7 @@ function wireResetPage() {
 
 function wireIntelPage() {
   if (!state.route.startsWith("intel/") && !state.route.startsWith("markets/")) return;
-  on("#intelMoreBtn", "click", () => openModal("#intelModal"));
+  on("#intelMoreBtn", "click", () => go("intel"));
 }
 
 /* -------------------- Admin -------------------- */
