@@ -1,0 +1,113 @@
+// Runs after `vite build`: writes a real HTML file per public route (content, title, meta,
+// canonical) so crawlers see each page without running JavaScript, and generates sitemap.xml.
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { App, routeMeta, SITE_URL, allArticleCards } from "../src/app.js";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const dist = path.join(root, "dist");
+
+function loadEnv() {
+  const env = { ...process.env };
+  try {
+    for (const line of fs.readFileSync(path.join(root, ".env"), "utf8").split("\n")) {
+      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+      if (m && !(m[1] in env)) env[m[1]] = m[2].replace(/^['"]|['"]$/g, "");
+    }
+  } catch {}
+  return env;
+}
+
+async function fetchArticles(env) {
+  const url = env.VITE_SUPABASE_URL;
+  const key = env.VITE_SUPABASE_ANON_KEY;
+  if (!url || !key) return [];
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 8000);
+  try {
+    const res = await fetch(
+      `${url}/rest/v1/blog_posts?select=slug,title,deck,sponsor,hero_image,stats,sections&published=eq.true&order=created_at.desc`,
+      { headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: ctrl.signal }
+    );
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } catch (e) {
+    console.warn(`[prerender] could not fetch articles (${e.message}); using built-in articles only`);
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const esc = (s) => String(s ?? "").replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+
+const env = loadEnv();
+const rows = await fetchArticles(env);
+const articles = {};
+const articleList = [];
+for (const p of rows) {
+  articles[p.slug] = { title: p.title, deck: p.deck, sponsor: p.sponsor, heroImage: p.hero_image, stats: p.stats || [], sections: p.sections || [] };
+  articleList.push({ slug: p.slug, title: p.title, deck: p.deck, img: p.hero_image });
+}
+
+const baseState = {
+  route: "compare", lang: "en", mode: "assets", selected: [], lastQuery: "BTC", lastCompareResult: null,
+  compareLoading: false, usage: { used: 0, freeLimit: 3 }, lifetimeCompares: 0, savedViews: [],
+  streak: { days: 0, best: 0, lastDayKey: "" }, firstCompareDone: false, user: null, trialUntil: null,
+  alertCredits: 0, _authMode: "login", pulseMode: "market", referralCode: "", referralCount: 0,
+  referralUnlocked: false, billingPlan: null, watchlist: [], articles, articleList, articlesLoaded: true,
+};
+
+const staticRoutes = ["compare", "pricing", "learn", "waitlist", "intel", "privacy", "contact", "es-compare", "es-pricing", "es-learn", "es-waitlist"];
+const tempState = { ...baseState };
+const routes = [...staticRoutes, ...allArticleCards(tempState).map((a) => `intel/${a.slug}`)];
+
+const template = fs.readFileSync(path.join(dist, "index.html"), "utf8");
+const today = new Date().toISOString().slice(0, 10);
+const sitemap = [];
+let ok = 0;
+
+for (const route of routes) {
+  const state = { ...baseState, route, lang: route.startsWith("es-") ? "es" : "en" };
+  let html;
+  try {
+    html = App(state);
+  } catch (e) {
+    console.warn(`[prerender] skipped /${route}: ${e.message}`);
+    continue;
+  }
+  const m = routeMeta(route, state);
+  const url = `${SITE_URL}${m.path === "/" ? "" : m.path}`;
+  const head = [
+    `<meta name="description" content="${esc(m.description)}" />`,
+    `<link rel="canonical" href="${esc(url)}" />`,
+    `<meta property="og:type" content="website" />`,
+    `<meta property="og:title" content="${esc(m.title)}" />`,
+    `<meta property="og:description" content="${esc(m.description)}" />`,
+    `<meta property="og:url" content="${esc(url)}" />`,
+    m.image ? `<meta property="og:image" content="${esc(SITE_URL + m.image)}" />` : "",
+  ].filter(Boolean).join("\n    ");
+
+  let out = template
+    .replace(/<title>.*?<\/title>/, `<title>${esc(m.title)}</title>`)
+    .replace("</head>", `    ${head}\n  </head>`)
+    .replace('<div id="app"></div>', `<div id="app">${html}</div>`);
+  if (state.lang === "es") out = out.replace('<html lang="en">', '<html lang="es">');
+
+  const file = route === "compare" ? path.join(dist, "index.html") : path.join(dist, route, "index.html");
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, out);
+  if (route === "compare") {
+    fs.mkdirSync(path.join(dist, "compare"), { recursive: true });
+    fs.writeFileSync(path.join(dist, "compare", "index.html"), out);
+  }
+  sitemap.push(`  <url><loc>${esc(url)}</loc><lastmod>${today}</lastmod></url>`);
+  ok++;
+}
+
+fs.writeFileSync(
+  path.join(dist, "sitemap.xml"),
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemap.join("\n")}\n</urlset>\n`
+);
+console.log(`[prerender] wrote ${ok}/${routes.length} pages (${articleList.length} articles from Supabase) + sitemap.xml`);

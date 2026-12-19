@@ -21,6 +21,9 @@ export function App(state) {
   else if (route === "es-account") page = EsAccountPage(state);
   else if (route === "es-learn") page = EsLearnPage(state);
   else if (route === "admin") return AdminPage(state);
+  else if (route === "privacy") page = PrivacyPage(state);
+  else if (route === "contact") page = ContactPage(state);
+  else if (route === "intel") page = IntelIndexPage(state);
   else if (route.startsWith("intel/")) page = IntelArticlePage(state);
   else if (route.startsWith("markets/")) page = MarketsArticlePage(state);
   else page = ComparePage(state);
@@ -79,19 +82,19 @@ function TopNav(state) {
   return `
       <div class="navWrap">
         <div class="nav">
-          <a href="#compare" class="brand brandLink">
+          <a href="/compare" class="brand brandLink">
             <img src="/compareclearlogo.png" alt="CompareCrypto.ai" style="height:36px; width:auto; display:block;" onerror="this.style.display='none'; var t=this.nextElementSibling; if(t) t.style.display='inline';" />
             <span class="brandText">CompareCrypto.ai</span>
           </a>
 
           <div class="links">
-            <a class="${is("compare")}" href="#compare">Compare</a>
-            <a class="${is("dashboard")}" href="#dashboard">Dashboard</a>
-            <a class="${is("pricing")}" href="#pricing">Pricing</a>
+            <a class="${is("compare")}" href="/compare">Compare</a>
+            <a class="${is("dashboard")}" href="/dashboard">Dashboard</a>
+            <a class="${is("pricing")}" href="/pricing">Pricing</a>
           </div>
 
           <div class="navRight">
-            <a href="#es-compare" id="langToggleBtn" class="langToggleBtn" title="Cambiar a Español">🇲🇽 ES</a>
+            <a href="/es-compare" id="langToggleBtn" class="langToggleBtn" title="Cambiar a Español">🇲🇽 ES</a>
             <button type="button" class="navHamburgerBtn" id="navHamburgerBtn" aria-label="Open menu" aria-expanded="false">☰</button>
           ${trialPill}
           ${
@@ -145,9 +148,9 @@ function TopNav(state) {
           </div>
         </div>
         <div class="navMobileMenu" id="navMobileMenu" aria-hidden="true">
-          <a class="${is("compare")}" href="#compare">Compare</a>
-          <a class="${is("dashboard")}" href="#dashboard">Dashboard</a>
-          <a class="${is("pricing")}" href="#pricing">Pricing</a>
+          <a class="${is("compare")}" href="/compare">Compare</a>
+          <a class="${is("dashboard")}" href="/dashboard">Dashboard</a>
+          <a class="${is("pricing")}" href="/pricing">Pricing</a>
         </div>
       </div>
     `;
@@ -422,7 +425,7 @@ function DashboardIntelStrip() {
           ${cards
             .map(
               (n) => `
-            <a class="newsCard" href="#intel/${n.slug}">
+            <a class="newsCard" href="/intel/${n.slug}">
               <div class="newsImageWrap">
                 <img class="newsImage" src="${escapeHtml(n.img)}" alt="${escapeHtml(n.title)} cover image" />
               </div>
@@ -1253,7 +1256,21 @@ function IntelArticlePage(state) {
     },
   };
 
-  const a = articles[slug] || articles["how-to-research-altcoins"];
+  const a = (state.articles && state.articles[slug]) || articles[slug];
+
+  if (!a) {
+    return `
+      <div class="bg">
+        ${TopNav(state)}
+        <div class="wrap">
+          <div class="pageHdr"><div>
+            <div class="kicker">${state.articlesLoaded ? "Article not found" : "Loading article…"}</div>
+            <div class="muted">${state.articlesLoaded ? `We couldn't find that article. <a href="/intel">Browse all articles</a>.` : "One moment."}</div>
+          </div></div>
+        </div>
+      </div>
+    `;
+  }
 
   return `
       <div class="bg">
@@ -1301,7 +1318,7 @@ function IntelArticlePage(state) {
           </div>
 
           <div class="intelCtaRow">
-            <a class="btnAlt" href="#compare">Back to compare</a>
+            <a class="btnAlt" href="/compare">Back to compare</a>
             <button class="cta" id="intelMoreBtn">More intel</button>
           </div>
         </div>
@@ -1396,7 +1413,7 @@ function MarketsArticlePage(state) {
               .join("")}
           </div>
           <div class="intelCtaRow">
-            <a class="btnAlt" href="#dashboard">Back to dashboard</a>
+            <a class="btnAlt" href="/dashboard">Back to dashboard</a>
             <button class="cta" id="intelMoreBtn">More intel</button>
           </div>
         </div>
@@ -1714,6 +1731,11 @@ function Footer() {
           <span class="footerText">
             Crypto assets are highly volatile. Nothing on CompareCrypto.ai is investment advice. Do your own research.
           </span>
+          <nav class="footerLinks" aria-label="Site links">
+            <a href="/intel">Articles</a>
+            <a href="/privacy">Privacy Policy</a>
+            <a href="/contact">Contact</a>
+          </nav>
         </footer>
       </div>
     `;
@@ -1754,7 +1776,7 @@ function EmptyDash() {
           <div>This is where your best market setups live.</div>
           <div style="margin-top:4px;">Run a compare, click <b>Save view</b>, and you'll be able to reopen it instantly when conditions change.</div>
         </div>
-        <a class="btnInline" href="#compare" style="margin-top:10px;">Go to compare</a>
+        <a class="btnInline" href="/compare" style="margin-top:10px;">Go to compare</a>
       </div>
     `;
 }
@@ -2019,19 +2041,19 @@ function EsTopNav(state) {
   return `
     <div class="navWrap">
       <div class="nav">
-        <a href="#es-compare" class="brand brandLink">
+        <a href="/es-compare" class="brand brandLink">
           <img src="/compareclearlogo.png" alt="CompareCrypto.ai" style="height:36px; width:auto; display:block;" onerror="this.style.display='none'; var t=this.nextElementSibling; if(t) t.style.display='inline';" />
           <span class="brandText">CompareCrypto.ai</span>
         </a>
 
         <div class="links">
-          <a class="${isEs("compare")}" href="#es-compare">Comparar</a>
-          <a class="${isEs("dashboard")}" href="#es-dashboard">Panel</a>
-          <a class="${isEs("pricing")}" href="#es-pricing">Precios</a>
+          <a class="${isEs("compare")}" href="/es-compare">Comparar</a>
+          <a class="${isEs("dashboard")}" href="/es-dashboard">Panel</a>
+          <a class="${isEs("pricing")}" href="/es-pricing">Precios</a>
         </div>
 
         <div class="navRight">
-          <a href="#compare" id="langToggleBtn" class="langToggleBtn" title="Switch to English">🇺🇸 EN</a>
+          <a href="/compare" id="langToggleBtn" class="langToggleBtn" title="Switch to English">🇺🇸 EN</a>
           <button type="button" class="navHamburgerBtn" id="navHamburgerBtn" aria-label="Abrir menú" aria-expanded="false">☰</button>
           ${trialPill}
           ${authed
@@ -2071,9 +2093,9 @@ function EsTopNav(state) {
         </div>
       </div>
       <div class="navMobileMenu" id="navMobileMenu" aria-hidden="true">
-        <a class="${isEs("compare")}" href="#es-compare">Comparar</a>
-        <a class="${isEs("dashboard")}" href="#es-dashboard">Panel</a>
-        <a class="${isEs("pricing")}" href="#es-pricing">Precios</a>
+        <a class="${isEs("compare")}" href="/es-compare">Comparar</a>
+        <a class="${isEs("dashboard")}" href="/es-dashboard">Panel</a>
+        <a class="${isEs("pricing")}" href="/es-pricing">Precios</a>
       </div>
     </div>
   `;
@@ -3184,6 +3206,11 @@ function EsFooter() {
         <span class="footerText">
           Los activos cripto son altamente volátiles. Nada en CompareCrypto.ai es asesoramiento de inversión. Haz tu propia investigación.
         </span>
+        <nav class="footerLinks" aria-label="Enlaces del sitio">
+          <a href="/intel">Artículos</a>
+          <a href="/privacy">Política de privacidad</a>
+          <a href="/contact">Contacto</a>
+        </nav>
       </footer>
     </div>
   `;
@@ -3222,7 +3249,7 @@ function EsEmptyDash() {
         <div>Aquí es donde viven tus mejores configuraciones de mercado.</div>
         <div style="margin-top:4px;">Haz una comparación, haz clic en <b>Guardar vista</b> y podrás reabrirla al instante cuando cambien las condiciones.</div>
       </div>
-      <a class="btnInline" href="#es-compare" style="margin-top:10px;">Ir a comparar</a>
+      <a class="btnInline" href="/es-compare" style="margin-top:10px;">Ir a comparar</a>
     </div>
   `;
 }
@@ -3234,6 +3261,150 @@ function escapeHtml(s) {
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
+}
+
+/* ===== Public info pages, article index, per-route meta ===== */
+
+export const SITE_URL = "https://www.comparecrypto.ai";
+export const CONTACT_EMAIL = "contact@comparecrypto.ai";
+
+const BUILTIN_ARTICLES = [
+  { slug: "how-to-research-altcoins", title: "How To Research Altcoins Before You Buy", deck: "A practical survival framework for filtering noise, avoiding weak launches, and focusing on projects that can actually last.", img: "/intel/cards/how-to-research-altcoins.png" },
+  { slug: "exchange-execution-playbook", title: "Exchange Execution Playbook: Get Better Fills", deck: "Execution is edge. Venue selection, order type, and sizing discipline can save more than fees ever will.", img: "/intel/cards/exchange-execution-playbook.png" },
+  { slug: "community-conviction-framework", title: "Community Conviction Framework", deck: "Separate real believers from short-term tourists by combining on-chain engagement with community quality.", img: "/intel/cards/community-conviction-framework.png" },
+];
+
+export function allArticleCards(state) {
+  const extra = (state.articleList || []).filter((x) => !BUILTIN_ARTICLES.some((b) => b.slug === x.slug));
+  return [...BUILTIN_ARTICLES, ...extra];
+}
+
+const ROUTE_META = {
+  compare: { title: "Compare Crypto Assets & Exchanges Side by Side | CompareCrypto.ai", description: "Compare cryptocurrencies and exchanges side by side: prices, momentum, sentiment, risk and execution quality in one place.", path: "/" },
+  pricing: { title: "Pricing & Premium Plans | CompareCrypto.ai", description: "See what is free and what Premium unlocks on CompareCrypto.ai: unlimited compares, alerts and deeper market signals.", path: "/pricing" },
+  learn: { title: "Crypto Courses & Learning | CompareCrypto.ai", description: "Structured crypto courses covering market basics, chart reading, DeFi and portfolio construction.", path: "/learn" },
+  waitlist: { title: "Join the Waitlist | CompareCrypto.ai", description: "Join the CompareCrypto.ai waitlist for early access to new features and market insights.", path: "/waitlist" },
+  intel: { title: "Crypto Research Articles & Guides | CompareCrypto.ai", description: "Original crypto education and research: how to evaluate assets, compare exchanges, manage risk and avoid common mistakes.", path: "/intel" },
+  privacy: { title: "Privacy Policy | CompareCrypto.ai", description: "How CompareCrypto.ai collects, uses and protects your information, including cookies and advertising.", path: "/privacy" },
+  contact: { title: "Contact Us | CompareCrypto.ai", description: "Get in touch with the CompareCrypto.ai team with questions, feedback or data requests.", path: "/contact" },
+  es: { title: "Compara Criptomonedas y Exchanges | CompareCrypto.ai", description: "Compara criptomonedas y exchanges lado a lado: precios, impulso, sentimiento y riesgo en un solo lugar.", path: "/es-compare" },
+  "es-compare": { title: "Compara Criptomonedas y Exchanges | CompareCrypto.ai", description: "Compara criptomonedas y exchanges lado a lado: precios, impulso, sentimiento y riesgo en un solo lugar.", path: "/es-compare" },
+  "es-pricing": { title: "Precios y Planes Premium | CompareCrypto.ai", description: "Descubre qué es gratis y qué desbloquea Premium en CompareCrypto.ai.", path: "/es-pricing" },
+  "es-learn": { title: "Cursos de Cripto | CompareCrypto.ai", description: "Cursos de cripto estructurados: bases del mercado, gráficos, DeFi y construcción de portafolio.", path: "/es-learn" },
+  "es-waitlist": { title: "Lista de Espera | CompareCrypto.ai", description: "Únete a la lista de espera de CompareCrypto.ai para acceso anticipado.", path: "/es-waitlist" },
+};
+
+const NOINDEX_ROUTES = new Set(["dashboard", "watchlist", "account", "reset", "admin", "es-dashboard", "es-watchlist", "es-account"]);
+
+export function routeMeta(route, state = {}) {
+  const r = route || "compare";
+  if (ROUTE_META[r]) return { ...ROUTE_META[r], noindex: false };
+  if (r.startsWith("intel/")) {
+    const slug = r.replace("intel/", "");
+    const a = (state.articles && state.articles[slug]) || BUILTIN_ARTICLES.find((x) => x.slug === slug);
+    if (a) return { title: `${a.title} | CompareCrypto.ai`, description: String(a.deck || "").slice(0, 160), path: `/${r}`, image: a.heroImage || a.img, noindex: false };
+  }
+  if (NOINDEX_ROUTES.has(r)) return { title: "CompareCrypto.ai", description: "", path: `/${r}`, noindex: true };
+  return { title: "CompareCrypto.ai", description: ROUTE_META.compare.description, path: `/${r}`, noindex: r !== "compare" };
+}
+
+function InfoPageShell(state, kicker, subtitle, bodyHtml) {
+  return `
+    <div class="bg">
+      ${TopNav(state)}
+      <div class="wrap">
+        <div class="pageHdr"><div>
+          <div class="kicker">${escapeHtml(kicker)}</div>
+          <div class="muted">${escapeHtml(subtitle)}</div>
+        </div></div>
+        <div class="compareCard infoPage" style="margin-top:16px;">${bodyHtml}</div>
+      </div>
+    </div>
+  `;
+}
+
+function PrivacyPage(state) {
+  return InfoPageShell(state, "Privacy Policy", "Last updated: December 18, 2026", `
+    <p>CompareCrypto.ai ("we", "us") provides tools and educational content for comparing crypto assets and exchanges. This policy explains what information we collect, how we use it, and the choices you have.</p>
+
+    <h3>Information we collect</h3>
+    <ul>
+      <li><b>Account information.</b> If you create an account, we collect your email address and an encrypted password through our authentication provider, Supabase.</li>
+      <li><b>Profile and usage data.</b> Your plan, trial status, alert credits, saved comparisons and watchlist, so they follow you across devices.</li>
+      <li><b>Waitlist, course and contact requests.</b> Email addresses and related details you submit through our forms.</li>
+      <li><b>Billing details.</b> If you start a trial or subscribe, we collect the payment details you enter at checkout (name, card details and billing ZIP) in order to bill you.</li>
+      <li><b>Technical and analytics data.</b> Pages viewed, approximate location, device and browser type, collected through Vercel Web Analytics, which does not use cookies to identify individuals.</li>
+      <li><b>Local storage.</b> Your browser stores preferences, saved views and session information on your device so the site works as expected.</li>
+    </ul>
+
+    <h3>How we use information</h3>
+    <ul>
+      <li>To provide, maintain and improve the site and its features.</li>
+      <li>To create and secure your account and remember your settings.</li>
+      <li>To process billing and respond to your requests.</li>
+      <li>To understand how the site is used and fix problems.</li>
+      <li>To display advertising, as described below.</li>
+    </ul>
+
+    <h3>Advertising and cookies</h3>
+    <p>We may display ads served by Google AdSense and other advertising partners. Third-party vendors, including Google, use cookies to serve ads based on a user's prior visits to this and other websites. Google's use of advertising cookies enables it and its partners to serve ads to you based on your visit to our site and/or other sites on the internet.</p>
+    <p>You can opt out of personalized advertising by visiting <a href="https://adssettings.google.com" target="_blank" rel="noopener">Google Ads Settings</a>, or by visiting <a href="https://www.aboutads.info" target="_blank" rel="noopener">aboutads.info</a>. You can also control cookies through your browser settings. Where required by law, we will ask for your consent before using non-essential cookies or serving personalized ads.</p>
+
+    <h3>Sharing</h3>
+    <p>We do not sell your personal information. We share data only with service providers that help us run the site (such as hosting, database, authentication, analytics and advertising partners), when required by law, or to protect our rights and users.</p>
+
+    <h3>Retention and security</h3>
+    <p>We keep information for as long as needed for the purposes above. We use reasonable safeguards, but no method of transmission or storage is completely secure.</p>
+
+    <h3>Your choices and rights</h3>
+    <p>You may request access to, correction of, or deletion of your personal information by contacting us at <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>. Depending on where you live (for example the EEA, UK or California) you may have additional rights under local law.</p>
+
+    <h3>Children</h3>
+    <p>CompareCrypto.ai is not directed to anyone under 18, and we do not knowingly collect their information.</p>
+
+    <h3>Not financial advice</h3>
+    <p>Content on this site is for information and education only and is not investment, legal or tax advice. Crypto assets are volatile and you can lose money.</p>
+
+    <h3>Changes</h3>
+    <p>We may update this policy from time to time. The date above shows when it last changed.</p>
+
+    <h3>Contact</h3>
+    <p>Questions about this policy: <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>
+  `);
+}
+
+function ContactPage(state) {
+  return InfoPageShell(state, "Contact us", "Questions, feedback, partnership requests or data requests.", `
+    <p>The fastest way to reach us is email:</p>
+    <p style="font-size:18px;"><a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a></p>
+    <p>We aim to reply within two business days. For account or privacy requests (access, correction, deletion), include the email address on your account.</p>
+    <h3>About CompareCrypto.ai</h3>
+    <p>CompareCrypto.ai helps people compare crypto assets and exchanges side by side and learn how the market works, with original guides on research, execution and risk. We do not give investment advice and we do not hold your funds.</p>
+  `);
+}
+
+function IntelIndexPage(state) {
+  const cards = allArticleCards(state);
+  return `
+    <div class="bg">
+      ${TopNav(state)}
+      <div class="wrap">
+        <div class="pageHdr"><div>
+          <div class="kicker">Research &amp; guides</div>
+          <div class="muted">Original articles on evaluating assets, comparing exchanges and managing risk.</div>
+        </div></div>
+        <div class="newsGrid" style="margin-top:16px;">
+          ${cards.map((n) => `
+            <a class="newsCard" href="/intel/${escapeHtml(n.slug)}">
+              <div class="newsImageWrap"><img class="newsImage" src="${escapeHtml(n.img || "/intel/cards/how-to-research-altcoins.png")}" alt="${escapeHtml(n.title)} cover image" loading="lazy" /></div>
+              <div class="newsTitle">${escapeHtml(n.title)}</div>
+              <div class="muted small" style="margin:6px 0;">${escapeHtml(n.deck || "")}</div>
+              <div class="newsCta">Read article →</div>
+            </a>`).join("")}
+        </div>
+      </div>
+    </div>
+  `;
 }
 
 /* ===== Admin Portal ===== */

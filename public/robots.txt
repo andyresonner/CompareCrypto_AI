@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /dashboard
+Disallow: /account
+Disallow: /watchlist
+Disallow: /reset
+
+Sitemap: https://www.comparecrypto.ai/sitemap.xml

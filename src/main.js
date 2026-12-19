@@ -16,7 +16,7 @@ import "./styles.css"; // ✅ IMPORTANT: without this, Vite will render unstyled
 import { inject } from "@vercel/analytics";
 inject();
 
-import { App } from "./app.js";
+import { App, routeMeta, SITE_URL } from "./app.js";
 import { supabase } from "./supabase.js";
 
 // Optional modules (safe if missing)
@@ -401,19 +401,108 @@ function wireWatchlistPage() {
 
 /* -------------------- Routing -------------------- */
 
+const AUTH_HASH = /access_token|refresh_token|type=|error=|error_description/;
+
+function routeToPath(route) {
+  return !route || route === "compare" ? "/" : `/${route}`;
+}
+
+function pathToRoute() {
+  const p = decodeURIComponent(location.pathname).replace(/^\/+|\/+$/g, "");
+  return p || "compare";
+}
+
+// Old links used #route; rewrite them to real paths without a reload.
+function migrateLegacyHash() {
+  const raw = location.hash || "";
+  if (!raw || raw === "#" || AUTH_HASH.test(raw)) return;
+  const [h, query] = raw.slice(1).split("?");
+  if (!/^[a-z0-9\-\/]+$/i.test(h || "")) return;
+  const search = location.search || (query ? `?${query}` : "");
+  history.replaceState(null, "", `${routeToPath(h)}${search}`);
+}
+
 function parseRoute() {
-  const h = (location.hash || "#compare").replace("#", "").trim();
-  state.route = h || "compare";
+  migrateLegacyHash();
+  state.route = pathToRoute();
   state.lang = state.route.startsWith("es-") || state.route === "es" ? "es" : "en";
 }
 
-window.addEventListener("hashchange", () => {
+window.addEventListener("popstate", () => {
   parseRoute();
   render();
 });
 
 function go(route) {
-  location.hash = `#${route}`;
+  const path = routeToPath(route);
+  if (location.pathname !== path) history.pushState(null, "", path);
+  parseRoute();
+  render();
+  window.scrollTo(0, 0);
+}
+
+// Internal links navigate without a full reload.
+document.addEventListener("click", (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const a = e.target?.closest?.("a[href]");
+  if (!a || a.target === "_blank" || a.hasAttribute("download")) return;
+  const href = a.getAttribute("href") || "";
+  let route = null;
+  if (href.startsWith("/") && !href.startsWith("//") && !/\.[a-z0-9]+$/i.test(href.split(/[?#]/)[0])) {
+    route = href.slice(1).split(/[?#]/)[0] || "compare";
+  } else if (/^#[a-z0-9\-\/]+$/i.test(href)) {
+    route = href.slice(1);
+  }
+  if (!route) return;
+  e.preventDefault();
+  go(route);
+});
+
+function setHeadTag(selector, create, attr, value) {
+  let el = document.head.querySelector(selector);
+  if (value == null || value === "") {
+    if (el) el.remove();
+    return;
+  }
+  if (!el) {
+    el = create();
+    document.head.appendChild(el);
+  }
+  el.setAttribute(attr, value);
+}
+
+function applyRouteMeta() {
+  const m = routeMeta(state.route, state);
+  document.title = m.title;
+  const meta = (name, v, prop = "name") =>
+    setHeadTag(`meta[${prop}="${name}"]`, () => { const x = document.createElement("meta"); x.setAttribute(prop, name); return x; }, "content", v);
+  meta("description", m.description);
+  meta("robots", m.noindex ? "noindex,follow" : "");
+  meta("og:title", m.title, "property");
+  meta("og:description", m.description, "property");
+  meta("og:url", `${SITE_URL}${m.path === "/" ? "" : m.path}`, "property");
+  meta("og:image", m.image ? `${SITE_URL}${m.image}` : "", "property");
+  setHeadTag('link[rel="canonical"]', () => { const x = document.createElement("link"); x.rel = "canonical"; return x; }, "href", m.noindex ? "" : `${SITE_URL}${m.path === "/" ? "" : m.path}`);
+}
+
+async function loadArticles() {
+  try {
+    const { data, error } = await supabase
+      .from("blog_posts")
+      .select("slug,title,deck,sponsor,hero_image,stats,sections")
+      .eq("published", true)
+      .order("created_at", { ascending: false });
+    if (error) throw error;
+    const map = {};
+    const list = [];
+    (data || []).forEach((p) => {
+      map[p.slug] = { title: p.title, deck: p.deck, sponsor: p.sponsor, heroImage: p.hero_image, stats: p.stats || [], sections: p.sections || [] };
+      list.push({ slug: p.slug, title: p.title, deck: p.deck, img: p.hero_image });
+    });
+    state.articles = map;
+    state.articleList = list;
+  } catch {}
+  state.articlesLoaded = true;
 }
 
 function langRoute(r) {
@@ -626,6 +715,7 @@ function render() {
   state.billingPlan = loadJSON(LS.billingPlan, null);
 
   root.innerHTML = App(state);
+  applyRouteMeta();
 
   injectTrialNudgeBannerIfNeeded();
 
@@ -765,7 +855,7 @@ function renderEditorialStrip() {
         ${articles
           .map(
             (n) => `
-          <a class="newsCard" href="#intel/${n.slug}">
+          <a class="newsCard" href="/intel/${n.slug}">
             <div class="newsImageWrap">
               <img class="newsImage" src="${escapeHtml(n.img)}" alt="${escapeHtml(n.title)} cover image" />
             </div>
@@ -1525,7 +1615,7 @@ function hydrateSavedBlock() {
         <div class="muted small">Quick cards • click to reopen • manage in Dashboard</div>
       </div>
       <div class="savedBtns">
-        <a class="btnInline" href="#dashboard">Open Dashboard</a>
+        <a class="btnInline" href="/dashboard">Open Dashboard</a>
         <button class="btnAlt" id="clearSavedInline">Clear</button>
       </div>
     </div>
@@ -1640,7 +1730,7 @@ function wireDashboardPage() {
       if (!v) return;
 
       const cRoute = langRoute("compare");
-      location.hash = `#${cRoute}`;
+      history.pushState(null, "", routeToPath(cRoute));
       state.route = cRoute;
       state.mode = v.mode || "assets";
       state.selected = [...(v.items || [])];
@@ -2121,7 +2211,7 @@ function wireAccountPage() {
     status.textContent = "Sending reset email…";
     try {
       await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${location.origin}${location.pathname}#reset`,
+        redirectTo: `${location.origin}/reset`,
       });
       status.textContent = "✅ Reset link sent. Check your inbox.";
     } catch {
@@ -2179,7 +2269,7 @@ function wireAccountPage() {
     }
     updateBillingCountdown();
     const t = setInterval(updateBillingCountdown, 60 * 1000);
-    window.addEventListener("hashchange", () => clearInterval(t), { once: true });
+    window.addEventListener("popstate", () => clearInterval(t), { once: true });
   }
 }
 
@@ -3453,18 +3543,25 @@ function escapeHtml(s) {
 
 hydrateFromStorage();
 
-// Language auto-detect: if no cc_lang set and browser is Spanish, default to #es-compare
+// Language auto-detect: if no cc_lang set and browser is Spanish, default to /es-compare
 (function detectLang() {
   const saved = localStorage.getItem(LS.lang);
-  if (!saved && navigator.language?.toLowerCase().startsWith("es") && !location.hash) {
+  if (!saved && navigator.language?.toLowerCase().startsWith("es") && location.pathname === "/" && !location.hash) {
     localStorage.setItem(LS.lang, "es");
-    location.hash = "#es-compare";
+    history.replaceState(null, "", "/es-compare");
   }
 })();
 
 parseRoute();
 ensureGlobalListeners();
 
-initAuth().finally(() => {
+const articleRoute = state.route === "intel" || state.route.startsWith("intel/");
+const articlesReady = articleRoute
+  ? Promise.race([loadArticles(), new Promise((r) => setTimeout(r, 2500))])
+  : loadArticles().then(() => {
+      if (state.route === "intel" || state.route.startsWith("intel/")) render();
+    });
+
+Promise.all([initAuth(), articlesReady]).finally(() => {
   render();
 });

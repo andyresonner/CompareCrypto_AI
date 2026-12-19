@@ -3032,6 +3032,7 @@ button {
   padding: 8px 0;
   color: var(--muted2);
   font-size: 12px;
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4424,3 +4425,13 @@ table.adminTable {
   .adminBlogCard { flex-direction: column; }
   .adminBlogActions { flex-wrap: wrap; }
 }
+
+/* ===== Footer links + info pages ===== */
+.footerLinks { display: flex; gap: 16px; flex-wrap: wrap; width: 100%; justify-content: center; margin-top: 6px; }
+.footerLinks a { color: inherit; opacity: 0.8; text-decoration: none; font-size: 13px; }
+.footerLinks a:hover { opacity: 1; text-decoration: underline; }
+.infoPage { padding: 24px; line-height: 1.65; }
+.infoPage h3 { margin: 22px 0 8px; font-size: 16px; }
+.infoPage ul { padding-left: 20px; }
+.infoPage li { margin-bottom: 6px; }
+.infoPage a { color: #6c8ff5; }
