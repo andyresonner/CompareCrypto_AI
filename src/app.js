@@ -1125,6 +1125,53 @@ function IntelUpsellModal(state) {
     `;
 }
 
+// Per-article call to action: send readers into the tool with a relevant setup.
+const CTA_EXCHANGES = { href: "/compare?mode=exchanges&preset=tier1", h: "See what you would actually pay", p: "Compare live quotes, spreads and fees across major exchanges for the coin you want to buy.", btn: "Compare exchange quotes" };
+const CTA_LAYER1 = { href: "/compare?preset=layer1", h: "Put the chains side by side", p: "Compare ETH, SOL, ADA and AVAX on price, momentum, sentiment and risk in one screen.", btn: "Compare layer 1 coins" };
+const CTA_MAJORS = { href: "/compare?preset=majors", h: "Check the numbers yourself", p: "Compare BTC, ETH and SOL on live price, momentum, sentiment and risk in one screen.", btn: "Compare BTC, ETH and SOL" };
+const CTA_ANY = { href: "/compare", h: "Research any coin in seconds", p: "Compare any cryptocurrencies side by side: price, momentum, sentiment and risk on one screen.", btn: "Start a free comparison" };
+const ARTICLE_CTA = {
+  "crypto-fees-and-spreads-explained": CTA_EXCHANGES, "how-to-read-an-order-book": CTA_EXCHANGES,
+  "exchange-due-diligence-checklist": CTA_EXCHANGES, "centralized-vs-decentralized-exchanges": CTA_EXCHANGES,
+  "exchange-execution-playbook": CTA_EXCHANGES, "spotting-crypto-scams-and-phishing": CTA_EXCHANGES,
+  "layer-1-vs-layer-2": CTA_LAYER1, "proof-of-work-vs-proof-of-stake": CTA_LAYER1, "staking-risks-and-rewards": CTA_LAYER1,
+  "btc-outlook-2027": CTA_MAJORS, "crypto-vs-sp500": CTA_MAJORS, "crypto-vs-nasdaq": CTA_MAJORS,
+  "dollar-cost-averaging-vs-lump-sum": CTA_MAJORS, "wallets-and-custody-explained": CTA_MAJORS,
+};
+function IntelToolCta(slug, compact) {
+  const c = ARTICLE_CTA[slug] || CTA_ANY;
+  return `
+          <aside class="intelToolCta${compact ? " compact" : ""}">
+            <div class="intelToolCtaCopy">
+              <div class="intelToolCtaKicker">Free tool</div>
+              <div class="intelToolCtaH">${escapeHtml(c.h)}</div>
+              <p>${escapeHtml(c.p)}</p>
+            </div>
+            <div class="intelToolCtaBtns">
+              <a class="cta" href="${c.href}">${escapeHtml(c.btn)} →</a>
+              ${compact ? "" : `<button class="btnAlt" id="intelEmailBtn" type="button">Get the weekly market insight</button>`}
+            </div>
+          </aside>`;
+}
+function IntelRelated(state, slug) {
+  const list = allArticleCards(state).filter((x) => x.slug !== slug && x.img && !/\.svg/i.test(x.img));
+  if (!list.length) return "";
+  const mine = ARTICLE_CTA[slug] || CTA_ANY;
+  const same = list.filter((x) => (ARTICLE_CTA[x.slug] || CTA_ANY) === mine);
+  const picks = [...same, ...list.filter((x) => !same.includes(x))].slice(0, 3);
+  return `
+          <nav class="intelRelated" aria-label="Related guides">
+            <div class="intelRelatedH">Keep reading</div>
+            <div class="intelRelatedGrid">
+              ${picks.map((x) => `<a class="intelRelatedCard" href="/intel/${escapeHtml(x.slug)}"><img src="${escapeHtml(x.img)}" alt="" loading="lazy" /><span>${escapeHtml(x.title)}</span></a>`).join("")}
+            </div>
+          </nav>`;
+}
+function formatArticleDate(d) {
+  const t = new Date(d);
+  return isNaN(t) ? "" : t.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+}
+
 function IntelArticlePage(state) {
   const slug = (state.route || "").replace("intel/", "");
   const articles = {
@@ -1292,6 +1339,7 @@ function IntelArticlePage(state) {
             <div class="intelSponsor">${a.sponsor}</div>
             <h1 class="intelTitle">${escapeHtml(a.title)}</h1>
             <p class="intelDeck">${escapeHtml(a.deck)}</p>
+            <div class="intelByline">By CompareCrypto.ai Research${a.date ? ` · <time datetime="${escapeHtml(a.date)}">${formatArticleDate(a.date)}</time>` : ""}</div>
             <img class="intelHeroImage" src="${escapeHtml(a.heroImage)}" alt="${escapeHtml(a.title)} hero image" />
             <div class="intelStatGrid">
               ${a.stats
@@ -1322,13 +1370,16 @@ function IntelArticlePage(state) {
                 </div>
                 ${sectionMedia(s)}
               </section>
+              ${i === 1 && a.sections.length > 2 ? IntelToolCta(slug, true) : ""}
             `
               )
               .join("")}
           </div>
 
+          ${IntelToolCta(slug, false)}
+          ${IntelRelated(state, slug)}
           <div class="intelCtaRow">
-            <a class="btnAlt" href="/compare">Back to compare</a>
+            <a class="btnAlt" href="/intel">All guides</a>
             <button class="cta" id="intelMoreBtn">More intel</button>
           </div>
         </div>

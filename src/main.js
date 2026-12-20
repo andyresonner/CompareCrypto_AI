@@ -422,6 +422,20 @@ function migrateLegacyHash() {
   history.replaceState(null, "", `${routeToPath(h)}${search}`);
 }
 
+function applyComparePreset() {
+  if (state.route !== "compare" && state.route !== "es-compare") return;
+  const q = new URLSearchParams(location.search);
+  const preset = q.get("preset");
+  if (!preset) return;
+  const mode = q.get("mode") === "exchanges" ? "exchanges" : "assets";
+  state.mode = mode;
+  state.lastCompareResult = null;
+  state.compareLoading = false;
+  state.reopenContext = null;
+  applyPreset(preset);
+  history.replaceState(null, "", location.pathname);
+}
+
 function parseRoute() {
   migrateLegacyHash();
   state.route = pathToRoute();
@@ -433,10 +447,11 @@ window.addEventListener("popstate", () => {
   render();
 });
 
-function go(route) {
+function go(route, search = "") {
   const path = routeToPath(route);
-  if (location.pathname !== path) history.pushState(null, "", path);
+  if (location.pathname + location.search !== path + search) history.pushState(null, "", path + search);
   parseRoute();
+  applyComparePreset();
   render();
   window.scrollTo(0, 0);
 }
@@ -455,7 +470,8 @@ document.addEventListener("click", (e) => {
   }
   if (!route) return;
   e.preventDefault();
-  go(route);
+  const qi = href.indexOf("?");
+  go(route, qi >= 0 ? href.slice(qi).split("#")[0] : "");
 });
 
 function setHeadTag(selector, create, attr, value) {
@@ -489,14 +505,14 @@ async function loadArticles() {
   try {
     const { data, error } = await supabase
       .from("blog_posts")
-      .select("slug,title,deck,sponsor,hero_image,stats,sections")
+      .select("slug,title,deck,sponsor,hero_image,stats,sections,created_at")
       .eq("published", true)
       .order("created_at", { ascending: false });
     if (error) throw error;
     const map = {};
     const list = [];
     (data || []).forEach((p) => {
-      map[p.slug] = { title: p.title, deck: p.deck, sponsor: p.sponsor, heroImage: p.hero_image, stats: p.stats || [], sections: p.sections || [] };
+      map[p.slug] = { title: p.title, deck: p.deck, sponsor: p.sponsor, heroImage: p.hero_image, stats: p.stats || [], sections: p.sections || [], date: p.created_at };
       list.push({ slug: p.slug, title: p.title, deck: p.deck, img: p.hero_image });
     });
     state.articles = map;
@@ -2305,6 +2321,11 @@ function wireResetPage() {
 function wireIntelPage() {
   if (!state.route.startsWith("intel/") && !state.route.startsWith("markets/")) return;
   on("#intelMoreBtn", "click", () => go("intel"));
+  on("#intelEmailBtn", "click", () => {
+    openModal("#emailInsightModal");
+    const input = qs("#weeklyEmailInput");
+    if (input && state.user?.email) input.value = state.user.email;
+  });
 }
 
 /* -------------------- Admin -------------------- */
@@ -3553,6 +3574,7 @@ hydrateFromStorage();
 })();
 
 parseRoute();
+applyComparePreset();
 ensureGlobalListeners();
 
 const articleRoute = state.route === "intel" || state.route.startsWith("intel/");

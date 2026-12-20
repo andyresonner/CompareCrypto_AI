@@ -27,7 +27,7 @@ async function fetchArticles(env) {
   const timer = setTimeout(() => ctrl.abort(), 8000);
   try {
     const res = await fetch(
-      `${url}/rest/v1/blog_posts?select=slug,title,deck,sponsor,hero_image,stats,sections&published=eq.true&order=created_at.desc`,
+      `${url}/rest/v1/blog_posts?select=slug,title,deck,sponsor,hero_image,stats,sections,created_at&published=eq.true&order=created_at.desc`,
       { headers: { apikey: key, Authorization: `Bearer ${key}` }, signal: ctrl.signal }
     );
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -47,7 +47,7 @@ const rows = await fetchArticles(env);
 const articles = {};
 const articleList = [];
 for (const p of rows) {
-  articles[p.slug] = { title: p.title, deck: p.deck, sponsor: p.sponsor, heroImage: p.hero_image, stats: p.stats || [], sections: p.sections || [] };
+  articles[p.slug] = { title: p.title, deck: p.deck, sponsor: p.sponsor, heroImage: p.hero_image, stats: p.stats || [], sections: p.sections || [], date: p.created_at };
   articleList.push({ slug: p.slug, title: p.title, deck: p.deck, img: p.hero_image });
 }
 
@@ -79,14 +79,46 @@ for (const route of routes) {
   }
   const m = routeMeta(route, state);
   const url = `${SITE_URL}${m.path === "/" ? "" : m.path}`;
+  const slug = route.startsWith("intel/") ? route.slice(6) : null;
+  const art = slug ? articles[slug] : null;
+  const imgUrl = m.image ? (/^https?:/.test(m.image) ? m.image : SITE_URL + m.image) : "";
+  const ld = [];
+  if (art) {
+    const sectionImgs = (art.sections || []).map((x) => x.img).filter((x) => x && !/\.svg/i.test(x));
+    ld.push({
+      "@context": "https://schema.org", "@type": "Article",
+      headline: art.title, description: m.description, mainEntityOfPage: url,
+      image: [imgUrl, ...sectionImgs.map((x) => SITE_URL + x)].filter(Boolean),
+      ...(art.date ? { datePublished: art.date, dateModified: art.date } : {}),
+      author: { "@type": "Organization", name: "CompareCrypto.ai Research", url: SITE_URL },
+      publisher: { "@type": "Organization", name: "CompareCrypto.ai", url: SITE_URL },
+    });
+    ld.push({
+      "@context": "https://schema.org", "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "Home", item: SITE_URL },
+        { "@type": "ListItem", position: 2, name: "Intel", item: `${SITE_URL}/intel` },
+        { "@type": "ListItem", position: 3, name: art.title, item: url },
+      ],
+    });
+  } else if (route === "compare") {
+    ld.push({ "@context": "https://schema.org", "@type": "WebSite", name: "CompareCrypto.ai", url: SITE_URL });
+  }
   const head = [
     `<meta name="description" content="${esc(m.description)}" />`,
     `<link rel="canonical" href="${esc(url)}" />`,
-    `<meta property="og:type" content="website" />`,
+    `<meta property="og:type" content="${art ? "article" : "website"}" />`,
+    `<meta property="og:site_name" content="CompareCrypto.ai" />`,
     `<meta property="og:title" content="${esc(m.title)}" />`,
     `<meta property="og:description" content="${esc(m.description)}" />`,
     `<meta property="og:url" content="${esc(url)}" />`,
-    m.image ? `<meta property="og:image" content="${esc(SITE_URL + m.image)}" />` : "",
+    imgUrl ? `<meta property="og:image" content="${esc(imgUrl)}" />` : "",
+    art?.date ? `<meta property="article:published_time" content="${esc(art.date)}" />` : "",
+    `<meta name="twitter:card" content="${imgUrl ? "summary_large_image" : "summary"}" />`,
+    `<meta name="twitter:title" content="${esc(m.title)}" />`,
+    `<meta name="twitter:description" content="${esc(m.description)}" />`,
+    imgUrl ? `<meta name="twitter:image" content="${esc(imgUrl)}" />` : "",
+    ...ld.map((o) => `<script type="application/ld+json">${JSON.stringify(o).replaceAll("<", "\\u003c")}</script>`),
   ].filter(Boolean).join("\n    ");
 
   let out = template
@@ -102,12 +134,15 @@ for (const route of routes) {
     fs.mkdirSync(path.join(dist, "compare"), { recursive: true });
     fs.writeFileSync(path.join(dist, "compare", "index.html"), out);
   }
-  sitemap.push(`  <url><loc>${esc(url)}</loc><lastmod>${today}</lastmod></url>`);
+  const imgs = art ? [art.heroImage, ...(art.sections || []).map((x) => x.img)].filter((x) => x && !/\.svg/i.test(x)) : [];
+  const imgXml = imgs.map((x) => `<image:image><image:loc>${esc(/^https?:/.test(x) ? x : SITE_URL + x)}</image:loc></image:image>`).join("");
+  const lastmod = art?.date ? String(art.date).slice(0, 10) : today;
+  sitemap.push(`  <url><loc>${esc(url)}</loc><lastmod>${lastmod}</lastmod>${imgXml}</url>`);
   ok++;
 }
 
 fs.writeFileSync(
   path.join(dist, "sitemap.xml"),
-  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemap.join("\n")}\n</urlset>\n`
+  `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">\n${sitemap.join("\n")}\n</urlset>\n`
 );
 console.log(`[prerender] wrote ${ok}/${routes.length} pages (${articleList.length} articles from Supabase) + sitemap.xml`);
