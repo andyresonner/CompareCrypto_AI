@@ -2468,7 +2468,7 @@ async function adminLoadTab(tab) {
   } else if (tab === "waitlist") {
     const [emails, courses] = await Promise.all([
       adminFetch("waitlist_emails", { params: { select: "id,email,source,created_at" } }),
-      adminFetch("course_waitlist", { params: { select: "id,email,course,created_at" } }),
+      adminFetch("course_waitlist", { params: { select: "id,email,course_name,created_at", order: "created_at.desc" } }),
     ]);
     state._admin.waitlist = emails;
     state._admin.courseWaitlist = courses;

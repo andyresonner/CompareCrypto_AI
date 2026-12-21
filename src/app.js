@@ -3653,7 +3653,7 @@ function AdminTabContent(admin) {
               : courses.map((r, i) => `<tr>
                   <td style="${tdStyle}color:var(--muted);">${i + 1}</td>
                   <td style="${tdStyle}">${escapeHtml(r.email || "—")}</td>
-                  <td style="${tdStyle}color:var(--muted);">${escapeHtml(r.course || "—")}</td>
+                  <td style="${tdStyle}color:var(--muted);">${escapeHtml(r.course_name || r.course || "—")}</td>
                   <td style="${tdStyle}color:var(--muted);">${r.created_at ? new Date(r.created_at).toLocaleDateString() : "—"}</td>
                 </tr>`).join("")
             }
