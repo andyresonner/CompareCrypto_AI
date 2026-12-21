@@ -9,6 +9,16 @@
       "source": "/voicerecorder",
       "destination": "/voicerecorder/index.html"
     },
-    { "source": "/((?!api/|voicerecorder).*)", "destination": "/index.html" }
+    {
+      "source": "/((?!api/|voicerecorder).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "redirects": [
+    {
+      "source": "/learn",
+      "destination": "/courses",
+      "permanent": true
+    }
   ]
 }

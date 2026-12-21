@@ -439,6 +439,10 @@ function applyComparePreset() {
 function parseRoute() {
   migrateLegacyHash();
   state.route = pathToRoute();
+  if (state.route === "learn") {
+    state.route = "courses";
+    history.replaceState(null, "", "/courses" + location.search);
+  }
   state.lang = state.route.startsWith("es-") || state.route === "es" ? "es" : "en";
 }
 
@@ -743,6 +747,7 @@ function render() {
   wirePricingPage();
   wireWaitlistPage();
   wireLearnPage();
+  wireCoursesPage();
   wireAccountPage();
   wireResetPage();
   wireIntelPage();
@@ -2093,6 +2098,60 @@ function wireWaitlistPage() {
       res.where === "supabase+local"
         ? "✅ Added. You’re on the waitlist."
         : "✅ Added locally. We’ll sync this lead when backend table is ready.";
+  });
+}
+
+function wireCoursesPage() {
+  if (state.route !== "courses" && !state.route.startsWith("courses/")) return;
+
+  qsa(".learn-faq-q").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const item = btn.closest(".learn-faq-item");
+      const expanded = btn.getAttribute("aria-expanded") === "true";
+      btn.setAttribute("aria-expanded", String(!expanded));
+      item.querySelector(".learn-faq-a")?.classList.toggle("open", !expanded);
+      const ch = item.querySelector(".learn-faq-chevron");
+      if (ch) ch.textContent = expanded ? "▼" : "▲";
+    });
+  });
+
+  on("#crsScrollSignup", "click", () => {
+    qs("#crsSignupBand")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    setTimeout(() => qs("#crsSignupBand input[type=email]")?.focus({ preventScroll: true }), 450);
+  });
+
+  qsa(".crsSignup").forEach((form) => {
+    const emailInput = form.querySelector("input[type=email]");
+    if (emailInput && state.user?.email && !emailInput.value) emailInput.value = state.user.email;
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const status = form.querySelector(".crsSignupStatus");
+      const btn = form.querySelector("button[type=submit]");
+      const email = (emailInput?.value || "").trim().toLowerCase();
+      const boxes = [...form.querySelectorAll("input[type=checkbox]")];
+      const courses = boxes.length
+        ? boxes.filter((b) => b.checked).map((b) => b.value)
+        : (form.dataset.courses || "").split("|").filter(Boolean);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        status.textContent = "Enter a valid email address.";
+        return;
+      }
+      if (!courses.length) {
+        status.textContent = "Pick at least one course.";
+        return;
+      }
+      status.textContent = "Saving…";
+      if (btn) btn.disabled = true;
+      try {
+        const { error } = await supabase.from("course_waitlist").insert(courses.map((course_name) => ({ email, course_name })));
+        if (error) throw error;
+        status.textContent = "✅ You're on the list. We'll email you when enrollment opens.";
+        form.classList.add("done");
+      } catch (_) {
+        status.textContent = "Couldn't save your email. Please try again.";
+        if (btn) btn.disabled = false;
+      }
+    });
   });
 }
 

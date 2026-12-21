@@ -12,7 +12,8 @@ export function App(state) {
   else if (route === "waitlist") page = WaitlistPage(state);
   else if (route === "account") page = AccountPage(state);
   else if (route === "reset") page = ResetPasswordPage(state);
-  else if (route === "learn") page = LearnPage(state);
+  else if (route === "learn" || route === "courses") page = CoursesPage(state);
+  else if (route.startsWith("courses/")) page = CourseDetailPage(state);
   else if (route === "es" || route === "es-compare") page = EsComparePage(state);
   else if (route === "es-dashboard") page = EsDashboardPage(state);
   else if (route === "es-pricing") page = EsPricingPage(state);
@@ -102,6 +103,7 @@ function TopNav(state) {
             <a class="${is("dashboard")}" href="/dashboard">Dashboard</a>
             <a class="${is("pricing")}" href="/pricing">Pricing</a>
             <a class="${/^(intel|markets)/.test(state.route || "") ? "active" : ""}" href="/intel">Intel</a>
+            <a class="${/^(courses|learn)/.test(state.route || "") ? "active" : ""}" href="/courses">Courses</a>
           </div>
 
           <div class="navRight">
@@ -163,6 +165,7 @@ function TopNav(state) {
           <a class="${is("dashboard")}" href="/dashboard">Dashboard</a>
           <a class="${is("pricing")}" href="/pricing">Pricing</a>
             <a class="${/^(intel|markets)/.test(state.route || "") ? "active" : ""}" href="/intel">Intel</a>
+            <a class="${/^(courses|learn)/.test(state.route || "") ? "active" : ""}" href="/courses">Courses</a>
         </div>
       </div>
     `;
@@ -3341,7 +3344,8 @@ export function allArticleCards(state) {
 const ROUTE_META = {
   compare: { title: "Compare Crypto Assets & Exchanges Side by Side | CompareCrypto.ai", description: "Compare cryptocurrencies and exchanges side by side: prices, momentum, sentiment, risk and execution quality in one place.", path: "/" },
   pricing: { title: "Pricing & Premium Plans | CompareCrypto.ai", description: "See what is free and what Premium unlocks on CompareCrypto.ai: unlimited compares, alerts and deeper market signals.", path: "/pricing" },
-  learn: { title: "Crypto Courses & Learning | CompareCrypto.ai", description: "Structured crypto courses covering market basics, chart reading, DeFi and portfolio construction.", path: "/learn" },
+  learn: { title: "Crypto Courses | CompareCrypto.ai", description: "Three crypto courses from beginner to advanced: Intro to Crypto, Growing with Crypto and Crypto Elevated. Join the early-access list.", path: "/courses", image: "/courses/hero.webp" },
+  courses: { title: "Crypto Courses | CompareCrypto.ai", description: "Three crypto courses from beginner to advanced: Intro to Crypto, Growing with Crypto and Crypto Elevated. Join the early-access list.", path: "/courses", image: "/courses/hero.webp" },
   waitlist: { title: "Join the Waitlist | CompareCrypto.ai", description: "Join the CompareCrypto.ai waitlist for early access to new features and market insights.", path: "/waitlist" },
   intel: { title: "Crypto Research Articles & Guides | CompareCrypto.ai", description: "Original crypto education and research: how to evaluate assets, compare exchanges, manage risk and avoid common mistakes.", path: "/intel" },
   privacy: { title: "Privacy Policy | CompareCrypto.ai", description: "How CompareCrypto.ai collects, uses and protects your information, including cookies and advertising.", path: "/privacy" },
@@ -3358,6 +3362,10 @@ const NOINDEX_ROUTES = new Set(["dashboard", "watchlist", "account", "reset", "a
 export function routeMeta(route, state = {}) {
   const r = route || "compare";
   if (ROUTE_META[r]) return { ...ROUTE_META[r], noindex: false };
+  if (r.startsWith("courses/")) {
+    const c = COURSES.find((x) => x.slug === r.slice(8));
+    if (c) return { title: `${c.title}: ${c.levelName} Crypto Course | CompareCrypto.ai`, description: c.tagline.slice(0, 160), path: `/${r}`, image: c.hero, noindex: false };
+  }
   if (r.startsWith("intel/")) {
     const slug = r.replace("intel/", "");
     const a = (state.articles && state.articles[slug]) || BUILTIN_ARTICLES.find((x) => x.slug === slug);
@@ -3747,4 +3755,258 @@ function AdminBlogEditor(post) {
       </div>
     </div>
   `;
+}
+
+/* ==========================================================
+   COURSES — hub (/courses) and course pages (/courses/<slug>)
+   All courses are "coming soon": each page collects emails into
+   course_waitlist so we can announce launch.
+   ========================================================== */
+
+export const COURSES = [
+  {
+    slug: "intro-to-crypto",
+    level: 1, levelName: "Beginner",
+    title: "Intro to Crypto",
+    tagline: "Go from zero to confident: what crypto is, how to buy it safely, and how to avoid the costly mistakes most beginners make.",
+    short: "Your first steps, done right.",
+    hero: "/courses/intro.webp", card: "/courses/intro-card.webp",
+    forWho: ["Complete beginners", "People who bought crypto but don't fully get it", "Anyone helping a friend or parent get started"],
+    outcomes: [
+      "Explain what Bitcoin, blockchains and tokens actually are",
+      "Set up a wallet and protect it from scams and phishing",
+      "Pick an exchange and understand what you really pay in fees",
+      "Place your first order with a clear plan",
+      "Read price, market cap and volume without the noise",
+      "Build simple habits for sizing, buying and record keeping",
+    ],
+    modules: [
+      { t: "What crypto actually is", l: ["Money, ledgers and why blockchains exist", "Bitcoin vs everything else", "Coins vs tokens"] },
+      { t: "How blockchains work", l: ["Blocks, miners and validators", "Transactions and network fees", "Proof of work vs proof of stake"] },
+      { t: "Wallets and staying safe", l: ["Custodial vs self-custody", "Seed phrases and backups", "Spotting scams and phishing"] },
+      { t: "Buying your first crypto", l: ["Choosing an exchange", "Fees and spreads explained", "Your first order, step by step"] },
+      { t: "Reading the basics", l: ["Price, market cap and volume", "Charts without the noise", "Comparing coins side by side"] },
+      { t: "Good habits from day one", l: ["Sizing positions as a beginner", "Dollar-cost averaging vs lump sum", "Taxes and record keeping basics"] },
+    ],
+    guides: ["wallets-and-custody-explained", "spotting-crypto-scams-and-phishing", "crypto-fees-and-spreads-explained"],
+  },
+  {
+    slug: "growing-with-crypto",
+    level: 2, levelName: "Intermediate",
+    title: "Growing with Crypto",
+    tagline: "Turn the basics into a repeatable approach: research coins properly, build a portfolio, and manage risk through every market cycle.",
+    short: "Build a portfolio with a plan.",
+    hero: "/courses/growing.webp", card: "/courses/growing-card.webp",
+    forWho: ["You already own some crypto", "You want a process instead of hype", "You're ready to think in portfolios, not single coins"],
+    outcomes: [
+      "Research any coin with a repeatable checklist",
+      "Read tokenomics, market cap and fully diluted value",
+      "Use on-chain and order book data to sanity-check a story",
+      "Build and rebalance a core-and-satellite portfolio",
+      "Understand the real risks behind staking, DeFi and stablecoins",
+      "Stay disciplined through bull and bear phases",
+    ],
+    modules: [
+      { t: "Researching a coin", l: ["Tokenomics and supply schedules", "Market cap vs fully diluted value", "Team, community and red flags"] },
+      { t: "Reading market and on-chain data", l: ["Activity and holder metrics", "Order books and liquidity", "When data and narrative disagree"] },
+      { t: "Building a portfolio", l: ["Core vs satellite positions", "Simple allocation frameworks", "Rebalancing rules"] },
+      { t: "Managing risk", l: ["Volatility and drawdowns", "Position sizing that survives", "Stablecoin and exchange risk"] },
+      { t: "Earning on your crypto", l: ["How staking rewards work", "DeFi basics", "Weighing yield against risk"] },
+      { t: "Market cycles", l: ["Bull and bear phases", "Crypto vs stocks", "Sticking to your plan"] },
+    ],
+    guides: ["market-cap-vs-fdv", "on-chain-metrics-101", "staking-risks-and-rewards"],
+  },
+  {
+    slug: "crypto-elevated",
+    level: 3, levelName: "Advanced",
+    title: "Crypto Elevated",
+    tagline: "Think like a professional: sharper execution, advanced DeFi, cross-market context and a written playbook you actually follow.",
+    short: "Trade and invest like a pro.",
+    hero: "/courses/elevated.webp", card: "/courses/elevated-card.webp",
+    forWho: ["Experienced holders and active traders", "DeFi users who want to understand the risks", "Anyone ready to write their own playbook"],
+    outcomes: [
+      "Cut execution costs with better order types and routing",
+      "Use DeFi pools and lending while sizing smart-contract risk",
+      "Evaluate layer 1 and layer 2 ecosystems",
+      "Put crypto in macro context next to the Nasdaq and S&P 500",
+      "Manage correlation, counterparty and exchange risk",
+      "Write, journal and review a personal investment playbook",
+    ],
+    modules: [
+      { t: "Pro-level execution", l: ["Order types and limit strategies", "Slippage and trade size", "Centralized vs decentralized routing"] },
+      { t: "Advanced DeFi", l: ["Liquidity pools and impermanent loss", "Lending and borrowing", "Smart-contract and bridge risk"] },
+      { t: "Scaling and ecosystems", l: ["Layer 1 vs layer 2", "Evaluating an ecosystem", "Following developer activity"] },
+      { t: "Macro and cross-market", l: ["Crypto vs the Nasdaq and S&P 500", "Liquidity cycles", "Scenario planning"] },
+      { t: "Advanced risk management", l: ["Correlation and hedging basics", "Counterparty risk", "Exchange due diligence"] },
+      { t: "Your personal playbook", l: ["Writing an investment plan", "Journaling and reviews", "Tax-aware decisions"] },
+    ],
+    guides: ["centralized-vs-decentralized-exchanges", "layer-1-vs-layer-2", "exchange-due-diligence-checklist"],
+  },
+];
+
+function courseLevelPill(c) {
+  return `<span class="crsLevel crsLevel${c.level}">Level ${c.level} · ${escapeHtml(c.levelName)}</span>`;
+}
+
+function CourseSignup(courses, opts = {}) {
+  const multi = courses.length > 1;
+  return `
+    <form class="crsSignup${opts.compact ? " compact" : ""}" data-courses="${escapeHtml(courses.map((c) => c.title).join("|"))}" novalidate>
+      ${multi ? `<div class="crsSignupPick">${courses.map((c) => `<label><input type="checkbox" value="${escapeHtml(c.title)}" checked /> ${escapeHtml(c.title)}</label>`).join("")}</div>` : ""}
+      <div class="crsSignupRow">
+        <input class="input" type="email" name="email" placeholder="you@domain.com" autocomplete="email" aria-label="Email address" required />
+        <button class="cta" type="submit">${escapeHtml(opts.btn || "Notify me")}</button>
+      </div>
+      <div class="crsSignupStatus muted small" role="status"></div>
+    </form>`;
+}
+
+function courseGuideCards(state, slugs) {
+  const all = allArticleCards(state);
+  const picks = slugs.map((s) => all.find((a) => a.slug === s)).filter(Boolean);
+  if (!picks.length) return "";
+  return `<div class="intelRelatedGrid">${picks.map((x) => `<a class="intelRelatedCard" href="/intel/${escapeHtml(x.slug)}"><img src="${escapeHtml(x.img)}" alt="" loading="lazy" /><span>${escapeHtml(x.title)}</span></a>`).join("")}</div>`;
+}
+
+function CoursesPage(state) {
+  return `
+    <div class="bg">
+      ${TopNav(state)}
+      <div class="wrap">
+        <section class="crsHero" style="background-image:url('/courses/hero.webp')">
+          <div class="crsHeroInner">
+            <div class="crsKicker">CompareCrypto Academy</div>
+            <h1 class="crsH1">Learn crypto the right way, one level at a time.</h1>
+            <p class="crsSub">Three courses that take you from your first coin to a professional-grade playbook. Plain English, real examples, and hands-on practice with the CompareCrypto tools.</p>
+            <div class="crsHeroCtas">
+              <button class="cta" type="button" id="crsScrollSignup">Get early access</button>
+              <span class="crsSoon">Coming soon</span>
+            </div>
+          </div>
+        </section>
+
+        <h2 class="crsH2">Your learning path</h2>
+        <p class="muted crsLead">Start where you are. Each course builds on the one before it, but you can join at any level.</p>
+        <div class="crsPath">
+          ${COURSES.map((c) => `
+            <a class="crsCard" href="/courses/${c.slug}">
+              <div class="crsCardImg"><img src="${c.card}" alt="${escapeHtml(c.title)} course artwork" loading="lazy" /><span class="crsSoon small">Coming soon</span></div>
+              <div class="crsCardBody">
+                ${courseLevelPill(c)}
+                <div class="crsCardTitle">${escapeHtml(c.title)}</div>
+                <div class="crsCardShort">${escapeHtml(c.short)}</div>
+                <ul class="crsCardList">${c.modules.slice(0, 3).map((m) => `<li>${escapeHtml(m.t)}</li>`).join("")}</ul>
+                <div class="crsCardMeta">${c.modules.length} modules · ${c.modules.reduce((n, m) => n + m.l.length, 0)} lessons</div>
+                <span class="crsCardLink">View course →</span>
+              </div>
+            </a>`).join("")}
+        </div>
+
+        <div class="crsFeatures">
+          <div class="crsFeature"><div class="crsFeatureH">Plain English</div><div class="muted">No jargon walls. Every idea is explained from first principles with real examples.</div></div>
+          <div class="crsFeature"><div class="crsFeatureH">Hands-on</div><div class="muted">Practise with live data in the CompareCrypto tools as you go, not just theory.</div></div>
+          <div class="crsFeature"><div class="crsFeatureH">Checklists you keep</div><div class="muted">Each module ends with a checklist or template you can reuse for real decisions.</div></div>
+          <div class="crsFeature"><div class="crsFeatureH">Risk first</div><div class="muted">Every course is built around protecting your money before trying to grow it.</div></div>
+        </div>
+
+        <section class="crsBand" id="crsSignupBand">
+          <div class="crsBandCopy">
+            <div class="crsKicker">Launching soon</div>
+            <h2 class="crsH2" style="margin-top:6px;">Be first in when enrollment opens</h2>
+            <p class="muted">Pick the courses you're interested in and we'll email you when they launch. No spam, unsubscribe anytime.</p>
+          </div>
+          ${CourseSignup(COURSES, { btn: "Get early access" })}
+        </section>
+
+        <h2 class="crsH2">Start learning free today</h2>
+        <p class="muted crsLead">While the courses are being finished, these free guides cover some of the same ground.</p>
+        ${courseGuideCards(state, ["wallets-and-custody-explained", "market-cap-vs-fdv", "layer-1-vs-layer-2"])}
+
+        <div class="learn-faq">
+          <h2 class="learn-section-title">Frequently asked questions</h2>
+          <div class="learn-faq-list">
+            ${[
+              ["When do the courses launch?", "We're finishing the lessons now. Join the early-access list and you'll be the first to know the launch date."],
+              ["Which course should I start with?", "If you're new or unsure how wallets and exchanges work, start with Intro to Crypto. If you already own crypto and want a process, start with Growing with Crypto. Crypto Elevated is for experienced holders and active traders."],
+              ["Do I need to buy crypto to take a course?", "No. You can follow every lesson without buying anything. Where we show real examples, you can practise with live data in the free CompareCrypto tools."],
+              ["Is this investment advice?", "No. The courses teach how crypto works and how to think about risk. They don't tell you what to buy, and you should always do your own research."],
+            ].map(([q, a]) => `
+            <div class="learn-faq-item">
+              <button class="learn-faq-q" aria-expanded="false"><span>${escapeHtml(q)}</span><span class="learn-faq-chevron">▼</span></button>
+              <div class="learn-faq-a">${escapeHtml(a)}</div>
+            </div>`).join("")}
+          </div>
+        </div>
+      </div>
+    </div>`;
+}
+
+function CourseDetailPage(state) {
+  const slug = (state.route || "").replace("courses/", "");
+  const i = COURSES.findIndex((c) => c.slug === slug);
+  if (i < 0) return CoursesPage(state);
+  const c = COURSES[i];
+  const prev = COURSES[i - 1];
+  const next = COURSES[i + 1];
+  const lessons = c.modules.reduce((n, m) => n + m.l.length, 0);
+  return `
+    <div class="bg">
+      ${TopNav(state)}
+      <div class="wrap">
+        <nav class="crsCrumbs" aria-label="Breadcrumb"><a href="/courses">Courses</a> <span>›</span> <span>${escapeHtml(c.title)}</span></nav>
+        <section class="crsHero crsHeroCourse" style="background-image:url('${c.hero}')">
+          <div class="crsHeroInner">
+            ${courseLevelPill(c)}
+            <h1 class="crsH1">${escapeHtml(c.title)}</h1>
+            <p class="crsSub">${escapeHtml(c.tagline)}</p>
+            <div class="crsHeroStats">
+              <span><b>${c.modules.length}</b> modules</span><span><b>${lessons}</b> lessons</span><span><b>Self-paced</b></span><span class="crsSoon">Coming soon</span>
+            </div>
+          </div>
+        </section>
+
+        <div class="crsLayout">
+          <div class="crsMain">
+            <h2 class="crsH2">What you'll learn</h2>
+            <ul class="crsOutcomes">${c.outcomes.map((o) => `<li>${escapeHtml(o)}</li>`).join("")}</ul>
+
+            <h2 class="crsH2">Course outline</h2>
+            <ol class="crsModules">
+              ${c.modules.map((m, k) => `
+                <li class="crsModule">
+                  <div class="crsModuleNum">${String(k + 1).padStart(2, "0")}</div>
+                  <div>
+                    <div class="crsModuleT">${escapeHtml(m.t)}</div>
+                    <ul class="crsModuleL">${m.l.map((l) => `<li>${escapeHtml(l)}</li>`).join("")}</ul>
+                  </div>
+                </li>`).join("")}
+            </ol>
+
+            <h2 class="crsH2">Who it's for</h2>
+            <div class="crsWho">${c.forWho.map((w) => `<span>${escapeHtml(w)}</span>`).join("")}</div>
+
+            <h2 class="crsH2">Start free while you wait</h2>
+            <p class="muted crsLead">These free guides cover some of the topics in this course.</p>
+            ${courseGuideCards(state, c.guides)}
+          </div>
+
+          <aside class="crsSide">
+            <div class="crsSideCard">
+              <img src="${c.card}" alt="${escapeHtml(c.title)} course artwork" />
+              <div class="crsSideBody">
+                <span class="crsSoon">Coming soon</span>
+                <div class="crsSideH">Get notified at launch</div>
+                <p class="muted small">Join the early-access list for ${escapeHtml(c.title)} and we'll email you the moment enrollment opens.</p>
+                ${CourseSignup([c], { compact: true })}
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <div class="crsNext">
+          ${prev ? `<a class="crsNextCard" href="/courses/${prev.slug}"><span class="muted small">← Previous level</span><b>${escapeHtml(prev.title)}</b></a>` : `<span></span>`}
+          ${next ? `<a class="crsNextCard right" href="/courses/${next.slug}"><span class="muted small">Next level →</span><b>${escapeHtml(next.title)}</b></a>` : `<a class="crsNextCard right" href="/courses"><span class="muted small">All courses →</span><b>See the full path</b></a>`}
+        </div>
+      </div>
+    </div>`;
 }

@@ -3,7 +3,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { App, routeMeta, SITE_URL, allArticleCards } from "../src/app.js";
+import { App, routeMeta, SITE_URL, allArticleCards, COURSES } from "../src/app.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const dist = path.join(root, "dist");
@@ -59,7 +59,7 @@ const baseState = {
   referralUnlocked: false, billingPlan: null, watchlist: [], articles, articleList, articlesLoaded: true,
 };
 
-const staticRoutes = ["compare", "pricing", "learn", "waitlist", "intel", "privacy", "contact", "es-compare", "es-pricing", "es-learn", "es-waitlist"];
+const staticRoutes = ["compare", "pricing", "courses", ...COURSES.map((c) => `courses/${c.slug}`), "waitlist", "intel", "privacy", "contact", "es-compare", "es-pricing", "es-learn", "es-waitlist"];
 const tempState = { ...baseState };
 const routes = [...staticRoutes, ...allArticleCards(tempState).map((a) => `intel/${a.slug}`)];
 
@@ -100,6 +100,15 @@ for (const route of routes) {
         { "@type": "ListItem", position: 2, name: "Intel", item: `${SITE_URL}/intel` },
         { "@type": "ListItem", position: 3, name: art.title, item: url },
       ],
+    });
+  } else if (route.startsWith("courses/")) {
+    const c = COURSES.find((x) => `courses/${x.slug}` === route);
+    if (c) ld.push({
+      "@context": "https://schema.org", "@type": "Course",
+      name: c.title, description: c.tagline, url, image: SITE_URL + c.hero,
+      educationalLevel: c.levelName,
+      provider: { "@type": "Organization", name: "CompareCrypto.ai", sameAs: SITE_URL },
+      syllabusSections: c.modules.map((m) => ({ "@type": "Syllabus", name: m.t, description: m.l.join(", ") })),
     });
   } else if (route === "compare") {
     ld.push({ "@context": "https://schema.org", "@type": "WebSite", name: "CompareCrypto.ai", url: SITE_URL });
