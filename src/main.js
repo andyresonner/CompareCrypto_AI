@@ -443,6 +443,10 @@ function parseRoute() {
     state.route = "courses";
     history.replaceState(null, "", "/courses" + location.search);
   }
+  if (state.route.startsWith("markets/")) {
+    state.route = state.route.replace("markets/", "intel/");
+    history.replaceState(null, "", `/${state.route}`);
+  }
   state.lang = state.route.startsWith("es-") || state.route === "es" ? "es" : "en";
 }
 
@@ -994,10 +998,6 @@ function wireComparePage() {
       render();
     });
   }
-
-  on("#sponsorSlotBtn", "click", () => {
-    nudgeRewardToast("Sponsored comparison slot coming soon.");
-  });
 
   on("#modeAssets", "click", () => {
     state.mode = "assets";
@@ -1821,7 +1821,7 @@ async function renderMarketPulse() {
     note.textContent =
       state.pulseMode === "community"
         ? "Based on community sentiment from active CompareCrypto users."
-        : "Actual market data, sponsored by Binance.";
+        : "Market data.";
   }
 
   host.innerHTML = rows
@@ -1849,7 +1849,7 @@ async function renderMarketPulse() {
     const slug = card.getAttribute("data-market-slug");
     const comm = card.getAttribute("data-community");
     if (slug) {
-      go(`markets/${slug}`);
+      go(`intel/${slug}`);
       return;
     }
     if (comm) {
@@ -2378,7 +2378,7 @@ function wireResetPage() {
 }
 
 function wireIntelPage() {
-  if (!state.route.startsWith("intel/") && !state.route.startsWith("markets/")) return;
+  if (!state.route.startsWith("intel/")) return;
   on("#intelMoreBtn", "click", () => go("intel"));
   on("#intelEmailBtn", "click", () => {
     openModal("#emailInsightModal");

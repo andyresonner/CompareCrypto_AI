@@ -59,7 +59,7 @@ const baseState = {
   referralUnlocked: false, billingPlan: null, watchlist: [], articles, articleList, articlesLoaded: true,
 };
 
-const staticRoutes = ["compare", "pricing", "courses", ...COURSES.map((c) => `courses/${c.slug}`), "waitlist", "intel", "privacy", "contact", "es-compare", "es-pricing", "es-learn", "es-waitlist"];
+const staticRoutes = ["compare", "pricing", "courses", ...COURSES.map((c) => `courses/${c.slug}`), "waitlist", "intel", "about", "privacy", "terms", "disclaimer", "contact", "es-compare", "es-pricing", "es-learn", "es-waitlist"];
 const tempState = { ...baseState };
 const routes = [...staticRoutes, ...allArticleCards(tempState).map((a) => `intel/${a.slug}`)];
 
@@ -149,6 +149,16 @@ for (const route of routes) {
   sitemap.push(`  <url><loc>${esc(url)}</loc><lastmod>${lastmod}</lastmod>${imgXml}</url>`);
   ok++;
 }
+
+// Real 404 page: Vercel serves dist/404.html with a 404 status for unknown addresses.
+fs.writeFileSync(
+  path.join(dist, "404.html"),
+  template
+    .replace(/<title>.*?<\/title>/, "<title>Page not found | CompareCrypto.ai</title>")
+    .replace("</head>", '    <meta name="robots" content="noindex" />\n  </head>')
+    .replace(/\s*<script async src="https:\/\/pagead2[^>]*><\/script>/, "")
+    .replace('<div id="app"></div>', `<div id="app">${App({ ...baseState, route: "not-found" })}</div>`)
+);
 
 fs.writeFileSync(
   path.join(dist, "sitemap.xml"),

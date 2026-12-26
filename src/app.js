@@ -23,11 +23,14 @@ export function App(state) {
   else if (route === "es-learn") page = EsLearnPage(state);
   else if (route === "admin") return AdminPage(state);
   else if (route === "privacy") page = PrivacyPage(state);
+  else if (route === "about") page = AboutPage(state);
+  else if (route === "terms") page = TermsPage(state);
+  else if (route === "disclaimer") page = DisclaimerPage(state);
   else if (route === "contact") page = ContactPage(state);
   else if (route === "intel") page = IntelIndexPage(state);
   else if (route.startsWith("intel/")) page = IntelArticlePage(state);
-  else if (route.startsWith("markets/")) page = MarketsArticlePage(state);
-  else page = ComparePage(state);
+  else if (route === "compare" || !route) page = ComparePage(state);
+  else page = NotFoundPage(state);
 
   const footer     = isEs ? EsFooter()                : Footer();
   const authMod    = isEs ? EsAuthModal(state)         : AuthModal(state);
@@ -195,11 +198,6 @@ function ComparePage(state) {
           </div>
           <div class="muted small" style="margin-top:4px;">${modeLabel}</div>
         </div>
-        <div class="sponsorSlotWrap">
-          <button class="sponsorSlot" id="sponsorSlotBtn" title="Sponsored placements coming soon">
-            Sponsored by Binance
-          </button>
-        </div>
         <div class="usageLine">
           <div class="usagePill ${bumped ? "usagePulse" : ""}">
             <span class="muted">Daily free comparisons</span>
@@ -219,16 +217,6 @@ function ComparePage(state) {
     mode === "assets"
       ? "Search any coin/token (e.g. BTC, ETH, SOL, XRP, AVAX, LINK, PEPE, BONK)…"
       : "Type a coin/token (BTC, ETH, SOL, PEPE) OR exchange names (Binance, Coinbase)…";
-
-  const sourcePill = `
-      <div class="sponsorPill">
-        <span class="muted">Market partner</span>
-        <span class="dotSep">•</span>
-        <span class="logoPill logoPillImg">
-          <img src="/binance-logo.svg" alt="Binance" />
-        </span>
-      </div>
-    `;
 
   return `
       <div class="bg">
@@ -311,7 +299,6 @@ function ComparePage(state) {
                 <div class="resultTop">
                   <div class="resultTitle"></div>
                   <span id="dataSourceIndicator" class="dataSourceIndicator" aria-hidden="true"></span>
-                  ${sourcePill}
                 </div>
               </div>
 
@@ -1041,7 +1028,6 @@ function TrialSalesModal(state) {
             </div>
           </div>
 
-          <div class="trialSalesSocialProof">Join 2,400+ traders already on Premium</div>
           <div class="trialSalesUrgency">Your trial expires in ${hoursLeft} hour${hoursLeft !== 1 ? "s" : ""} — upgrade now to keep everything</div>
 
           <div class="modalCtas trialSalesCtas">
@@ -1100,8 +1086,8 @@ function IntelUpsellModal(state) {
               <div class="modalTitle">Unlock Premium Intel</div>
               <div class="muted">${
                 authed
-                  ? "You’re signed in. Upgrade to unlock deeper sponsored research and premium intel briefs."
-                  : "Get deeper sponsored research, private briefings, and community alpha threads."
+                  ? "You’re signed in. Upgrade to unlock deeper research and premium intel briefs."
+                  : "Get deeper research, private briefings, and community alpha threads."
               }</div>
             </div>
             <button class="x" id="closeIntelModal">✕</button>
@@ -1109,7 +1095,7 @@ function IntelUpsellModal(state) {
 
           <div class="insList" style="padding:8px 0;">
             <div class="bullet" style="margin-top:0;">
-              <b>Sponsored by Binance</b>
+              <b>Premium intel</b>
               <div class="muted small" style="margin-top:6px;">Premium members get deeper exchange intel and monthly featured deep-dives.</div>
             </div>
           </div>
@@ -1181,7 +1167,7 @@ function IntelArticlePage(state) {
     "how-to-research-altcoins": {
       title: "How To Research Altcoins Before You Buy",
       deck: "A practical survival framework for filtering noise, avoiding weak launches, and focusing on projects that can actually last.",
-      sponsor: "Sponsored Research by Binance",
+      sponsor: "CompareCrypto.ai Research",
       heroImage: "/intel/cards/how-to-research-altcoins.png",
       stats: [
         { k: "Failure reality", v: "Most new tokens fail" },
@@ -1227,7 +1213,7 @@ function IntelArticlePage(state) {
     "exchange-execution-playbook": {
       title: "Exchange Execution Playbook: Get Better Fills",
       deck: "Execution is edge. Venue selection, order type, and sizing discipline can save more than fees ever will.",
-      sponsor: "Sponsored Research by Binance",
+      sponsor: "CompareCrypto.ai Research",
       heroImage: "/intel/cards/exchange-execution-playbook.png",
       stats: [
         { k: "Core risk", v: "Slippage and liquidity fragmentation" },
@@ -1273,7 +1259,7 @@ function IntelArticlePage(state) {
     "community-conviction-framework": {
       title: "Community Conviction Framework",
       deck: "Separate real believers from short-term tourists by combining on-chain engagement with community quality.",
-      sponsor: "Sponsored Research by Binance",
+      sponsor: "CompareCrypto.ai Research",
       heroImage: "/intel/cards/community-conviction-framework.png",
       stats: [
         { k: "Signal type", v: "Usage + behavior through drawdowns" },
@@ -1339,7 +1325,7 @@ function IntelArticlePage(state) {
         ${TopNav(state)}
         <div class="wrap">
           <div class="intelHero">
-            <div class="intelSponsor">${a.sponsor}</div>
+            <div class="intelSponsor">${escapeHtml(sponsorLabel(a))}</div>
             <h1 class="intelTitle">${escapeHtml(a.title)}</h1>
             <p class="intelDeck">${escapeHtml(a.deck)}</p>
             <div class="intelByline">By CompareCrypto.ai Research${a.date ? ` · <time datetime="${escapeHtml(a.date)}">${formatArticleDate(a.date)}</time>` : ""}</div>
@@ -1390,98 +1376,6 @@ function IntelArticlePage(state) {
     `;
 }
 
-function MarketsArticlePage(state) {
-  const slug = (state.route || "").replace("markets/", "");
-  const pages = {
-    "btc-outlook-2027": {
-      title: "BTC Outlook for 2027",
-      deck: "A strategic look at possible Bitcoin paths into 2027, from adoption curves to macro liquidity cycles.",
-      sponsor: "Market Research by CompareCrypto.ai",
-      heroImage: "/intel/cards/how-to-research-altcoins.png",
-      stats: [
-        { k: "Lens", v: "Long-cycle trend + adoption" },
-        { k: "Risk", v: "Macro liquidity and policy shifts" },
-        { k: "Setup", v: "Positioning over prediction" },
-      ],
-      sections: [
-        { h: "Adoption trajectory", p: "Placeholder content for BTC 2027 thesis.", bullets: ["Institutional demand cycles", "ETF flow behavior", "Supply dynamics post-halving"], takeaway: "BTC remains the benchmark risk barometer for crypto.", img: "/intel/sections/step1.png" },
-        { h: "Macro regime shifts", p: "Placeholder content for interest rates and liquidity impacts.", bullets: ["Dollar strength", "Real yields", "Global risk appetite"], takeaway: "Macro context often dominates short-term BTC direction.", img: "/intel/sections/step2.png" },
-        { h: "Execution framework", p: "Placeholder content for long-horizon accumulation strategy.", bullets: ["Risk budgeting", "Drawdown planning", "Scenario-based sizing"], takeaway: "Discipline outperforms narrative chasing.", img: "/intel/sections/step3.png" },
-      ],
-    },
-    "crypto-vs-nasdaq": {
-      title: "Crypto vs NASDAQ",
-      deck: "How crypto risk behaves relative to tech-heavy equities, and when correlation can break.",
-      sponsor: "Market Research by CompareCrypto.ai",
-      heroImage: "/intel/cards/exchange-execution-playbook.png",
-      stats: [
-        { k: "Comparison", v: "High-beta tech vs crypto beta" },
-        { k: "Focus", v: "Correlation and divergence" },
-        { k: "Use case", v: "Portfolio risk context" },
-      ],
-      sections: [
-        { h: "Correlation windows", p: "Placeholder content comparing regimes where crypto tracks NASDAQ.", bullets: ["Liquidity expansion phases", "Risk-on behavior", "Volatility clustering"], takeaway: "Correlation is dynamic, not static.", img: "/intel/sections/exchange1.png" },
-        { h: "Divergence events", p: "Placeholder content for idiosyncratic crypto catalysts.", bullets: ["Regulatory catalysts", "ETF/flow shifts", "Protocol-specific shocks"], takeaway: "Divergences often create alpha opportunities.", img: "/intel/sections/exchange2.png" },
-        { h: "Positioning playbook", p: "Placeholder content for balancing equity and crypto exposure.", bullets: ["Beta-adjusted sizing", "Hedge timing", "Conviction weighting"], takeaway: "Cross-asset framing improves risk decisions.", img: "/intel/sections/exchange3.png" },
-      ],
-    },
-    "crypto-vs-sp500": {
-      title: "Crypto vs S&P 500",
-      deck: "A practical framework for comparing crypto momentum against broad-market risk appetite.",
-      sponsor: "Market Research by CompareCrypto.ai",
-      heroImage: "/intel/cards/community-conviction-framework.png",
-      stats: [
-        { k: "Comparison", v: "Digital risk vs broad equity market" },
-        { k: "Signal", v: "Relative momentum context" },
-        { k: "Use case", v: "Macro-aware decision support" },
-      ],
-      sections: [
-        { h: "Risk appetite context", p: "Placeholder content on SPX trend phases and crypto spillover.", bullets: ["Earnings regime", "Policy backdrop", "Sentiment rotation"], takeaway: "SPX can frame broad risk tolerance.", img: "/intel/sections/community1.png" },
-        { h: "Relative strength", p: "Placeholder content on when crypto outperforms traditional beta.", bullets: ["Leadership shifts", "Flow concentration", "Volatility asymmetry"], takeaway: "Relative strength beats absolute narratives.", img: "/intel/sections/community2.png" },
-        { h: "Execution implications", p: "Placeholder content for integrating cross-market signals.", bullets: ["Entry timing", "Risk overlays", "Exit discipline"], takeaway: "Cross-market context reduces blind spots.", img: "/intel/sections/community3.png" },
-      ],
-    },
-  };
-
-  const a = pages[slug] || pages["btc-outlook-2027"];
-  return `
-      <div class="bg">
-        ${TopNav(state)}
-        <div class="wrap">
-          <div class="intelHero">
-            <div class="intelSponsor">${a.sponsor}</div>
-            <h1 class="intelTitle">${escapeHtml(a.title)}</h1>
-            <p class="intelDeck">${escapeHtml(a.deck)}</p>
-            <img class="intelHeroImage" src="${escapeHtml(a.heroImage)}" alt="${escapeHtml(a.title)} hero image" />
-            <div class="intelStatGrid">
-              ${a.stats.map((s) => `<div class="intelStatCard"><div class="intelStatK">${escapeHtml(s.k)}</div><div class="intelStatV">${escapeHtml(s.v)}</div></div>`).join("")}
-            </div>
-          </div>
-          <div class="intelBody">
-            ${a.sections
-              .map(
-                (s, i) => `
-              <section class="intelSection parallaxStep ${i % 2 ? "rev" : ""} ${hasRealImg(s) ? "" : "noMedia"}" style="animation-delay:${i * 140}ms;">
-                <div class="intelSectionCopy">
-                  <h2>${escapeHtml(s.h)}</h2>
-                  <p class="intelSectionLead">${escapeHtml(s.p)}</p>
-                  <ul class="intelChecklist">${(s.bullets || []).map((b) => `<li>${escapeHtml(b)}</li>`).join("")}</ul>
-                  <div class="intelTakeaway">${escapeHtml(s.takeaway || "")}</div>
-                </div>
-                ${sectionMedia(s)}
-              </section>
-            `
-              )
-              .join("")}
-          </div>
-          <div class="intelCtaRow">
-            <a class="btnAlt" href="/dashboard">Back to dashboard</a>
-            <button class="cta" id="intelMoreBtn">More intel</button>
-          </div>
-        </div>
-      </div>
-    `;
-}
 
 function CommunityPeekModal() {
   return `
@@ -1794,8 +1688,11 @@ function Footer() {
             Crypto assets are highly volatile. Nothing on CompareCrypto.ai is investment advice. Do your own research.
           </span>
           <nav class="footerLinks" aria-label="Site links">
+            <a href="/about">About</a>
             <a href="/intel">Articles</a>
             <a href="/privacy">Privacy Policy</a>
+            <a href="/terms">Terms of Use</a>
+            <a href="/disclaimer">Disclaimer</a>
             <a href="/contact">Contact</a>
           </nav>
         </footer>
@@ -2187,11 +2084,6 @@ function EsComparePage(state) {
         </div>
         <div class="muted small" style="margin-top:4px;">${modeLabel}</div>
       </div>
-      <div class="sponsorSlotWrap">
-        <button class="sponsorSlot" id="sponsorSlotBtn" title="Espacios patrocinados disponibles pronto">
-          Patrocinado por Binance
-        </button>
-      </div>
       <div class="usageLine">
         <div class="usagePill ${bumped ? "usagePulse" : ""}">
           <span class="muted">Comparaciones gratuitas diarias</span>
@@ -2211,16 +2103,6 @@ function EsComparePage(state) {
     mode === "assets"
       ? "Busca cualquier moneda (ej. BTC, ETH, SOL, XRP, AVAX, LINK, PEPE, BONK)…"
       : "Escribe una moneda (BTC, ETH, SOL) O nombres de exchange (Binance, Coinbase)…";
-
-  const sourcePill = `
-    <div class="sponsorPill">
-      <span class="muted">Socio de mercado</span>
-      <span class="dotSep">•</span>
-      <span class="logoPill logoPillImg">
-        <img src="/binance-logo.svg" alt="Binance" />
-      </span>
-    </div>
-  `;
 
   return `
     <div class="bg">
@@ -2298,7 +2180,6 @@ function EsComparePage(state) {
               <div class="resultTop">
                 <div class="resultTitle"></div>
                 <span id="dataSourceIndicator" class="dataSourceIndicator" aria-hidden="true"></span>
-                ${sourcePill}
               </div>
             </div>
             <div id="resultBody"></div>
@@ -3174,7 +3055,6 @@ function EsTrialSalesModal(state) {
           </div>
         </div>
 
-        <div class="trialSalesSocialProof">Únete a 2,400+ traders que ya están en Premium</div>
         <div class="trialSalesUrgency">Tu trial vence en ${hoursLeft} hora${hoursLeft !== 1 ? "s" : ""} — actualiza ahora para conservar todo</div>
 
         <div class="modalCtas trialSalesCtas">
@@ -3240,7 +3120,7 @@ function EsIntelUpsellModal(state) {
 
         <div class="insList" style="padding:8px 0;">
           <div class="bullet" style="margin-top:0;">
-            <b>Patrocinado por Binance</b>
+            <b>Intel Premium</b>
             <div class="muted small" style="margin-top:6px;">Los miembros Premium obtienen intel de exchange más profunda y deep-dives mensuales destacados.</div>
           </div>
         </div>
@@ -3270,7 +3150,10 @@ function EsFooter() {
         </span>
         <nav class="footerLinks" aria-label="Enlaces del sitio">
           <a href="/intel">Artículos</a>
+          <a href="/about">Acerca de</a>
           <a href="/privacy">Política de privacidad</a>
+          <a href="/terms">Términos de uso</a>
+          <a href="/disclaimer">Aviso legal</a>
           <a href="/contact">Contacto</a>
         </nav>
       </footer>
@@ -3349,6 +3232,9 @@ const ROUTE_META = {
   waitlist: { title: "Join the Waitlist | CompareCrypto.ai", description: "Join the CompareCrypto.ai waitlist for early access to new features and market insights.", path: "/waitlist" },
   intel: { title: "Crypto Research Articles & Guides | CompareCrypto.ai", description: "Original crypto education and research: how to evaluate assets, compare exchanges, manage risk and avoid common mistakes.", path: "/intel" },
   privacy: { title: "Privacy Policy | CompareCrypto.ai", description: "How CompareCrypto.ai collects, uses and protects your information, including cookies and advertising.", path: "/privacy" },
+  about: { title: "About Us | CompareCrypto.ai", description: "What CompareCrypto.ai does, who it is for, what our guides cover and how the site is funded.", path: "/about" },
+  terms: { title: "Terms of Use | CompareCrypto.ai", description: "The terms that apply when you use CompareCrypto.ai, its comparison tools, accounts and articles.", path: "/terms" },
+  disclaimer: { title: "Risk Disclaimer | CompareCrypto.ai", description: "Crypto risk, data accuracy and advertising disclosures for CompareCrypto.ai. Nothing here is investment advice.", path: "/disclaimer" },
   contact: { title: "Contact Us | CompareCrypto.ai", description: "Get in touch with the CompareCrypto.ai team with questions, feedback or data requests.", path: "/contact" },
   es: { title: "Compara Criptomonedas y Exchanges | CompareCrypto.ai", description: "Compara criptomonedas y exchanges lado a lado: precios, impulso, sentimiento y riesgo en un solo lugar.", path: "/es-compare" },
   "es-compare": { title: "Compara Criptomonedas y Exchanges | CompareCrypto.ai", description: "Compara criptomonedas y exchanges lado a lado: precios, impulso, sentimiento y riesgo en un solo lugar.", path: "/es-compare" },
@@ -3372,7 +3258,7 @@ export function routeMeta(route, state = {}) {
     if (a) return { title: `${a.title} | CompareCrypto.ai`, description: String(a.deck || "").slice(0, 160), path: `/${r}`, image: a.heroImage || a.img, noindex: false };
   }
   if (NOINDEX_ROUTES.has(r)) return { title: "CompareCrypto.ai", description: "", path: `/${r}`, noindex: true };
-  return { title: "CompareCrypto.ai", description: ROUTE_META.compare.description, path: `/${r}`, noindex: r !== "compare" };
+  return { title: "Page not found | CompareCrypto.ai", description: "", path: `/${r}`, noindex: true };
 }
 
 function InfoPageShell(state, kicker, subtitle, bodyHtml) {
@@ -3437,6 +3323,120 @@ function PrivacyPage(state) {
 
     <h3>Contact</h3>
     <p>Questions about this policy: <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>
+  `);
+}
+
+// Three older posts still store a placeholder sponsor line in the database.
+function sponsorLabel(a) {
+  return !a.sponsor || a.sponsor === "Sponsored Research by Binance" ? "CompareCrypto.ai Research" : a.sponsor;
+}
+
+function AboutPage(state) {
+  return InfoPageShell(state, "About CompareCrypto.ai", "What we do, who it is for and how the site is funded.", `
+    <p>CompareCrypto.ai is a research and education site for people who want to understand crypto before they put money into it. It puts coins and exchanges side by side on one screen, and explains the ideas behind the numbers in plain English.</p>
+
+    <h3>What you can do here</h3>
+    <ul>
+      <li><b><a href="/compare">Compare coins</a>.</b> Line up several assets and look at price, recent momentum, sentiment and risk together.</li>
+      <li><b><a href="/compare?mode=exchanges&preset=tier1">Compare exchanges</a>.</b> Look at quotes and trading costs for the same coin across different platforms.</li>
+      <li><b><a href="/intel">Read our guides</a>.</b> Articles on custody, fees, order books, staking, stablecoins, scams, record keeping and more.</li>
+      <li><b><a href="/courses">Join the course list</a>.</b> Three structured courses are in development, and you can sign up to hear when they open.</li>
+    </ul>
+
+    <h3>Who it is for</h3>
+    <p>Beginners who want clear explanations, and more experienced users who want a quick way to check a coin or a platform against its alternatives. You can read every guide without an account.</p>
+
+    <h3>How we approach our guides</h3>
+    <p>Our guides explain how things work and what can go wrong. They focus on questions to ask and checks to run, not on price targets or tips. When we get something wrong, we want to fix it: send corrections to <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>
+
+    <h3>How the site is funded</h3>
+    <p>The site may show advertising. Any paid placement will be labelled as sponsored. We do not hold customer funds, run an exchange or execute trades.</p>
+
+    <h3>Not financial advice</h3>
+    <p>Everything here is for information and education. Please read our <a href="/disclaimer">risk disclaimer</a> and <a href="/terms">terms of use</a>.</p>
+  `);
+}
+
+function TermsPage(state) {
+  return InfoPageShell(state, "Terms of Use", "Last updated: December 26, 2026", `
+    <p>These terms apply when you use CompareCrypto.ai (the "site"). By using the site you agree to them. If you do not agree, please do not use the site.</p>
+
+    <h3>What the site provides</h3>
+    <p>The site offers comparison tools and educational content about crypto assets and exchanges. We are not a broker, exchange, custodian or financial adviser, and we do not execute trades or hold funds.</p>
+
+    <h3>No financial advice</h3>
+    <p>Nothing on the site is investment, legal or tax advice, or a recommendation to buy or sell anything. You are responsible for your own decisions. See our <a href="/disclaimer">risk disclaimer</a>.</p>
+
+    <h3>Your account</h3>
+    <ul>
+      <li>You must be at least 18 to create an account.</li>
+      <li>Give accurate information and keep your password private.</li>
+      <li>You are responsible for activity on your account. Tell us promptly if you think someone else has used it.</li>
+    </ul>
+
+    <h3>Acceptable use</h3>
+    <ul>
+      <li>Do not break the law, or try to disrupt, overload or gain unauthorized access to the site.</li>
+      <li>Do not scrape or copy the site's content in bulk, or resell it, without written permission.</li>
+      <li>Do not use the site to mislead others or to send spam.</li>
+    </ul>
+
+    <h3>Content and ownership</h3>
+    <p>The site's text, design and graphics belong to CompareCrypto.ai or its licensors. You may share links and short excerpts with credit. Coin and exchange names and logos belong to their owners, and mentioning them does not imply a partnership or endorsement.</p>
+
+    <h3>Third-party data, links and ads</h3>
+    <p>Market data, linked websites and advertisements come from third parties. We do not control them and are not responsible for their accuracy, content or services.</p>
+
+    <h3>Availability</h3>
+    <p>Features can change, and the site may be unavailable at times. It is provided "as is", without warranties of any kind, to the extent the law allows.</p>
+
+    <h3>Limitation of liability</h3>
+    <p>To the extent the law allows, CompareCrypto.ai is not liable for trading losses, lost profits or indirect losses arising from use of the site. Nothing here limits rights that cannot legally be limited.</p>
+
+    <h3>Ending access</h3>
+    <p>You can stop using the site at any time and ask us to delete your account. We may suspend accounts that break these terms.</p>
+
+    <h3>Changes and contact</h3>
+    <p>We may update these terms, and the date above shows when they last changed. Questions: <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>. See also our <a href="/privacy">privacy policy</a>.</p>
+  `);
+}
+
+function DisclaimerPage(state) {
+  return InfoPageShell(state, "Risk Disclaimer", "Last updated: December 26, 2026", `
+    <p>Please read this before relying on anything you see on CompareCrypto.ai.</p>
+
+    <h3>Crypto is high risk</h3>
+    <p>Prices can move sharply in minutes, and you can lose everything you put in. Tokens can fail, exchanges can halt withdrawals or collapse, and transactions usually cannot be reversed. Never invest money you cannot afford to lose.</p>
+
+    <h3>Education, not advice</h3>
+    <p>Our tools and articles are general information. They do not consider your finances, goals or where you live. Consider speaking with a qualified professional before making financial, legal or tax decisions.</p>
+
+    <h3>Data may be wrong or out of date</h3>
+    <p>Prices, quotes, fees, sentiment and risk labels can be delayed, estimated or incomplete. Labels such as "bullish", "high risk" or "best buy" are automated summaries, not recommendations. Always confirm the price and fees on the platform itself before you trade.</p>
+
+    <h3>Outlooks are not predictions</h3>
+    <p>Articles that discuss the future describe possible scenarios. Past performance does not tell you what will happen next.</p>
+
+    <h3>Local rules</h3>
+    <p>Some assets and platforms are restricted in some countries. Check the rules and tax obligations that apply to you.</p>
+
+    <h3>Advertising</h3>
+    <p>The site may show ads, including ads served by Google. An ad appearing here is not our endorsement of the product. Paid placements will be labelled as sponsored.</p>
+
+    <h3>Questions</h3>
+    <p>Contact us at <a href="mailto:${CONTACT_EMAIL}">${CONTACT_EMAIL}</a>.</p>
+  `);
+}
+
+function NotFoundPage(state) {
+  return InfoPageShell(state, "Page not found", "That address does not match a page on CompareCrypto.ai.", `
+    <p>The link may be old or mistyped. Try one of these instead:</p>
+    <ul>
+      <li><a href="/compare">Compare coins and exchanges</a></li>
+      <li><a href="/intel">Crypto guides and articles</a></li>
+      <li><a href="/courses">Courses</a></li>
+      <li><a href="/contact">Contact us</a></li>
+    </ul>
   `);
 }
 

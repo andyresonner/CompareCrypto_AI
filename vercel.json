@@ -10,7 +10,11 @@
       "destination": "/voicerecorder/index.html"
     },
     {
-      "source": "/((?!api/|voicerecorder).*)",
+      "source": "/:page(dashboard|watchlist|account|reset|admin|es-dashboard|es-watchlist|es-account)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/intel/:slug",
       "destination": "/index.html"
     }
   ],
@@ -18,6 +22,16 @@
     {
       "source": "/learn",
       "destination": "/courses",
+      "permanent": true
+    },
+    {
+      "source": "/es",
+      "destination": "/es-compare",
+      "permanent": true
+    },
+    {
+      "source": "/markets/:slug",
+      "destination": "/intel/:slug",
       "permanent": true
     }
   ]
